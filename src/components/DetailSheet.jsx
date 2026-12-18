@@ -1,0 +1,166 @@
+import { useState } from 'react'
+import Sheet from './Sheet.jsx'
+import Icon from './Icons.jsx'
+import { CONDITIONS, TYPE_LABEL, VALUE_LABEL, VALUE_LABEL_HI, OVERALL_LABEL } from '../lib/conditions.js'
+import { directionsUrl, formatDistance, timeAgo, timeAgoHi, walkMinutes } from '../lib/geo.js'
+import { canReport } from '../lib/status.js'
+import { canSpeak, speak, stopSpeaking } from '../lib/voice.js'
+import { OVERALL_COLOR } from './WashroomCard.jsx'
+import { track } from '../lib/backend.js'
+
+const TIP_KEY = 'herspot-tip-status'
+
+function meta(s) {
+  if (s.value === 'unknown') return 'No reports yet'
+  const when = timeAgo(s.lastReported)
+  if (s.freshness === 'stale') return `Last report ${when}`
+  if (s.value === 'mixed') return `${when} · recent reports disagree`
+  return `${when} · ${s.confirmed} ${s.confirmed === 1 ? 'woman' : 'women'} agree${s.confirmed === 1 ? 's' : ''}`
+}
+
+function readAloudText(w, status, dist, lang) {
+  if (lang === 'hi') {
+    const parts = [`${w.name}.`]
+    if (dist != null) parts.push(`${formatDistance(dist).replace('km', 'किलोमीटर').replace('m', 'मीटर')}, लगभग ${walkMinutes(dist)} मिनट पैदल।`)
+    for (const c of CONDITIONS) {
+      const s = status.conditions[c.key]
+      let line = `${c.hi}: ${VALUE_LABEL_HI[s.value]}`
+      if (s.value !== 'unknown') line += `, ${timeAgoHi(s.lastReported)}`
+      if (s.value === 'yes' || s.value === 'no') line += `, ${s.confirmed} महिलाओं ने बताया`
+      parts.push(line + '।')
+    }
+    return parts.join(' ')
+  }
+  const parts = [`${w.name}.`]
+  if (dist != null) parts.push(`${formatDistance(dist).replace('km', 'kilometres').replace(' m', ' metres')}, about ${walkMinutes(dist)} minutes walk.`)
+  for (const c of CONDITIONS) {
+    const s = status.conditions[c.key]
+    let line = `${c.label}: ${VALUE_LABEL[s.value]}`
+    if (s.value !== 'unknown') line += `, ${timeAgo(s.lastReported)}`
+    if ((s.value === 'yes' || s.value === 'no') && s.confirmed) line += `, ${s.confirmed} ${s.confirmed === 1 ? 'woman agrees' : 'women agree'}`
+    parts.push(line + '.')
+  }
+  return parts.join(' ')
+}
+
+export default function DetailSheet({ w, status, dist, reports, uid, saved, lang, onToggleSave, onReport, onStillTrue, onClose, onDirections }) {
+  const [open, setOpen] = useState(null)
+  const [tip, setTip] = useState(() => !localStorage.getItem(TIP_KEY))
+  const [speaking, setSpeaking] = useState(false)
+  const allowed = canReport(reports, uid)
+  const anyKnown = Object.values(status.conditions).some((s) => s.value === 'yes' || s.value === 'no')
+
+  const close = () => {
+    stopSpeaking()
+    onClose()
+  }
+
+  return (
+    <Sheet
+      title={w.name}
+      onClose={close}
+      sub={
+        <>
+          <span className="badge">{TYPE_LABEL[w.type]}</span>
+          {w.type === 'partner' && <span className="badge badge-free">Free to use, no purchase needed</span>}
+          {dist != null && (
+            <span>
+              {formatDistance(dist)} · {walkMinutes(dist)} min walk
+            </span>
+          )}
+        </>
+      }
+    >
+      <div className="overall" style={{ marginTop: 12 }}>
+        <span className="dot" style={{ background: OVERALL_COLOR[status.overall] }} />
+        <span style={{ color: 'var(--ink)', fontWeight: 500 }}>{OVERALL_LABEL[status.overall]}</span>
+        {status.lastReported && <span className="card-meta">· last checked {timeAgo(status.lastReported)}</span>}
+      </div>
+
+      <div className="actions">
+        <a className="btn btn-primary" href={directionsUrl(w)} target="_blank" rel="noreferrer" onClick={onDirections}>
+          <Icon name="route" /> Directions
+        </a>
+        {canSpeak && (
+          <button
+            className={`icon-btn ${speaking ? 'mic-on' : ''}`}
+            aria-label={speaking ? 'Stop reading' : 'Read status aloud'}
+            onClick={() => {
+              if (speaking) {
+                stopSpeaking()
+                setSpeaking(false)
+                return
+              }
+              track('read_aloud', { lang })
+              speak(readAloudText(w, status, dist, lang), lang)
+              setSpeaking(true)
+              setTimeout(() => setSpeaking(false), 15000)
+            }}
+          >
+            <Icon name="speaker" />
+          </button>
+        )}
+        <button className={`icon-btn ${saved ? 'on' : ''}`} aria-label={saved ? 'Remove from saved' : 'Save washroom'} onClick={onToggleSave}>
+          <Icon name="star" filled={saved} />
+        </button>
+      </div>
+
+      {tip && (
+        <div className="tip">
+          <span>
+            Each line shows what women found and when. <b>Green</b> is yes, <b>rose</b> is no, <b>amber</b> means reports disagree,
+            and <b>grey</b> means no one has checked yet. Tap a line to see what it means.
+          </span>
+          <button
+            onClick={() => {
+              localStorage.setItem(TIP_KEY, '1')
+              setTip(false)
+            }}
+          >
+            Got it
+          </button>
+        </div>
+      )}
+
+      <div className="cond-list">
+        {CONDITIONS.map((c) => {
+          const s = status.conditions[c.key]
+          return (
+            <button key={c.key} className="cond" onClick={() => setOpen(open === c.key ? null : c.key)} aria-expanded={open === c.key}>
+              <div className={`cond-icon v-${s.value}`}>
+                <Icon name={c.key} />
+              </div>
+              <div className="cond-name">
+                {c.label}
+                {open === c.key && <small>{c.help}</small>}
+              </div>
+              <div className="cond-right">
+                <span className={`cond-value v-${s.value}`}>{VALUE_LABEL[s.value]}</span>
+                <div className="cond-meta">{meta(s)}</div>
+              </div>
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="sheet-foot">
+        {allowed.ok ? (
+          <>
+            <button className="btn btn-primary btn-block" onClick={onReport}>
+              Report what you found
+            </button>
+            {anyKnown && (
+              <button className="btn btn-secondary btn-block" onClick={onStillTrue}>
+                <Icon name="check" /> Been here now? Confirm it's still true
+              </button>
+            )}
+          </>
+        ) : (
+          <p className="cooldown">
+            Thanks, you reported here {timeAgo(allowed.last)}. You can report again in {Math.ceil(allowed.waitMs / 60e3)} min.
+          </p>
+        )}
+      </div>
+    </Sheet>
+  )
+}

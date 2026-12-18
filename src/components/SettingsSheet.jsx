@@ -1,0 +1,72 @@
+import { useState } from 'react'
+import Sheet from './Sheet.jsx'
+import Icon from './Icons.jsx'
+import { FEEDBACK_URL } from '../lib/settings.js'
+import { track } from '../lib/backend.js'
+
+export default function SettingsSheet({ onClose, onSignOut, onDelete, myReportCount }) {
+  const [confirming, setConfirming] = useState(false)
+  return (
+    <Sheet title="HerSpot" onClose={onClose} label="Settings and privacy">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 16 }}>
+        <div className="sample-card" style={{ padding: 16 }}>
+          <h3 style={{ fontSize: 16, marginBottom: 8, display: 'flex', gap: 8, alignItems: 'center' }}>
+            <Icon name="shield" /> Our privacy promise
+          </h3>
+          <ul className="promise" style={{ fontSize: 15 }}>
+            <li>
+              <Icon name="check" size={18} />
+              <span>Your location is used only while the app is open, to sort washrooms by distance. It never leaves your phone.</span>
+            </li>
+            <li>
+              <Icon name="check" size={18} />
+              <span>Your account holds no location history. Reports are stored without your name or number.</span>
+            </li>
+            <li>
+              <Icon name="check" size={18} />
+              <span>Your number is used only to sign in. It is never shown to anyone, sold, or used for marketing.</span>
+            </li>
+            <li>
+              <Icon name="check" size={18} />
+              <span>We count anonymous app events (like "report sent") to improve HerSpot during testing.</span>
+            </li>
+          </ul>
+        </div>
+
+        <div className="settings-list">
+          {FEEDBACK_URL && (
+            <a href={FEEDBACK_URL} target="_blank" rel="noreferrer" onClick={() => track('feedback_open')}>
+              <span>Share feedback on HerSpot</span>
+              <Icon name="route" size={18} />
+            </a>
+          )}
+          <button onClick={onSignOut}>
+            <span>Sign out</span>
+          </button>
+          {!confirming ? (
+            <button className="danger" onClick={() => setConfirming(true)}>
+              <span>Delete my account and reports</span>
+            </button>
+          ) : (
+            <div style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8, padding: '12px 0' }}>
+              <p className="form-note">
+                This removes your {myReportCount} report{myReportCount === 1 ? '' : 's'} and your account. It can't be undone.
+              </p>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setConfirming(false)}>
+                  Keep
+                </button>
+                <button className="btn" style={{ flex: 1, background: 'var(--no-bg)', color: 'var(--no-ink)' }} onClick={onDelete}>
+                  Delete
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+        <p className="sample-banner">
+          Prototype for testing. Washroom details and older reports are sample data; places are real. HerSpot never gives medical advice.
+        </p>
+      </div>
+    </Sheet>
+  )
+}

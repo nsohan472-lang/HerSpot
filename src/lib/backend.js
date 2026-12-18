@@ -1,0 +1,164 @@
+import { firebaseConfig } from './firebaseConfig.js'
+
+export const MODE = firebaseConfig ? 'firebase' : 'demo'
+
+let fb = null
+async function firebase() {
+  if (fb) return fb
+  const [{ initializeApp }, auth, db] = await Promise.all([
+    import('firebase/app'),
+    import('firebase/auth'),
+    import('firebase/database'),
+  ])
+  const app = initializeApp(firebaseConfig)
+  fb = { auth, db, authInstance: auth.getAuth(app), dbInstance: db.getDatabase(app) }
+  return fb
+}
+
+// ---------- demo mode (this device only) ----------
+const DEMO_USER = 'herspot-demo-user'
+const DEMO_REPORTS = 'herspot-demo-reports'
+const demoAuthListeners = new Set()
+const demoReportListeners = new Set()
+const readDemoReports = () => JSON.parse(localStorage.getItem(DEMO_REPORTS) || '{}')
+const emitDemoReports = () => demoReportListeners.forEach((cb) => cb(readDemoReports()))
+const emitDemoAuth = () => {
+  const u = JSON.parse(localStorage.getItem(DEMO_USER) || 'null')
+  demoAuthListeners.forEach((cb) => cb(u))
+}
+if (MODE === 'demo') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === DEMO_REPORTS) emitDemoReports()
+  })
+}
+
+// ---------- auth ----------
+export function onAuth(cb) {
+  if (MODE === 'demo') {
+    demoAuthListeners.add(cb)
+    emitDemoAuth()
+    return () => demoAuthListeners.delete(cb)
+  }
+  let unsub = () => {}
+  firebase().then(({ auth, authInstance }) => {
+    unsub = auth.onAuthStateChanged(authInstance, (u) => cb(u ? { uid: u.uid } : null))
+  })
+  return () => unsub()
+}
+
+let recaptcha = null
+export async function sendOtp(phone10, buttonId) {
+  const phone = `+91${phone10}`
+  if (MODE === 'demo') {
+    return {
+      confirm: async (code) => {
+        if (code !== '123456') throw new Error('That code is not right. In demo mode the code is 123456.')
+        localStorage.setItem(DEMO_USER, JSON.stringify({ uid: `demo-${phone10.slice(-4)}` }))
+        emitDemoAuth()
+      },
+    }
+  }
+  const { auth, authInstance } = await firebase()
+  if (!recaptcha) recaptcha = new auth.RecaptchaVerifier(authInstance, buttonId, { size: 'invisible' })
+  try {
+    const result = await auth.signInWithPhoneNumber(authInstance, phone, recaptcha)
+    return { confirm: (code) => result.confirm(code) }
+  } catch (e) {
+    recaptcha.clear?.()
+    recaptcha = null
+    throw e
+  }
+}
+
+export async function signOutUser() {
+  if (MODE === 'demo') {
+    localStorage.removeItem(DEMO_USER)
+    emitDemoAuth()
+    return
+  }
+  const { auth, authInstance } = await firebase()
+  await auth.signOut(authInstance)
+}
+
+// ---------- reports ----------
+// Stored at reports/{washroomId}/{reportId} = { uid, t, c }
+export function subscribeReports(cb) {
+  if (MODE === 'demo') {
+    demoReportListeners.add(cb)
+    cb(readDemoReports())
+    return () => demoReportListeners.delete(cb)
+  }
+  let unsub = () => {}
+  firebase().then(({ db, dbInstance }) => {
+    unsub = db.onValue(
+      db.ref(dbInstance, 'reports'),
+      (snap) => {
+        const raw = snap.val() || {}
+        const out = {}
+        for (const [wid, reports] of Object.entries(raw)) {
+          out[wid] = Object.entries(reports).map(([id, r]) => ({ id, ...r }))
+        }
+        cb(out)
+      },
+      (err) => console.error('reports subscription failed', err),
+    )
+  })
+  return () => unsub()
+}
+
+export async function addReport(wid, uid, c) {
+  if (MODE === 'demo') {
+    const all = readDemoReports()
+    const id = `r${Date.now()}`
+    all[wid] = [...(all[wid] || []), { id, uid, t: Date.now(), c }]
+    localStorage.setItem(DEMO_REPORTS, JSON.stringify(all))
+    emitDemoReports()
+    return
+  }
+  const { db, dbInstance } = await firebase()
+  await db.push(db.ref(dbInstance, `reports/${wid}`), { uid, t: db.serverTimestamp(), c })
+}
+
+export async function deleteMyData(uid, liveReports) {
+  const mine = []
+  for (const [wid, list] of Object.entries(liveReports)) {
+    for (const r of list) if (r.uid === uid) mine.push([wid, r.id])
+  }
+  if (MODE === 'demo') {
+    const all = readDemoReports()
+    for (const [wid, id] of mine) all[wid] = (all[wid] || []).filter((r) => r.id !== id)
+    localStorage.setItem(DEMO_REPORTS, JSON.stringify(all))
+    emitDemoReports()
+    localStorage.removeItem(DEMO_USER)
+    emitDemoAuth()
+    return
+  }
+  const { db, dbInstance, auth, authInstance } = await firebase()
+  const updates = {}
+  for (const [wid, id] of mine) updates[`reports/${wid}/${id}`] = null
+  if (mine.length) await db.update(db.ref(dbInstance), updates)
+  const user = authInstance.currentUser
+  try {
+    if (user) await auth.deleteUser(user)
+  } catch {
+    await auth.signOut(authInstance)
+  }
+}
+
+// ---------- usage events for testing (no location, no phone number) ----------
+const SESSION = Math.random().toString(36).slice(2, 10)
+export async function track(event, data = {}) {
+  const payload = { e: event, s: SESSION, t: Date.now(), ...data }
+  if (MODE === 'demo') {
+    if (import.meta.env.DEV) console.debug('[track]', payload)
+    return
+  }
+  try {
+    const { db, dbInstance, authInstance } = await firebase()
+    const uid = authInstance.currentUser?.uid
+    if (!uid) return
+    await db.push(db.ref(dbInstance, 'events'), { ...payload, uid, t: db.serverTimestamp() })
+  } catch {
+    // usage tracking must never break the app
+  }
+}
