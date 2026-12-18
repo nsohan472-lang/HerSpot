@@ -40,8 +40,8 @@ function SampleTile({ icon, label, value, cls, meta }) {
   )
 }
 
-export default function Welcome({ onDone }) {
-  const [i, setI] = useState(0)
+export default function Welcome({ onDone, startAt = 0 }) {
+  const [i, setI] = useState(() => Math.min(Math.max(0, startAt), SLIDES.length - 1))
   const s = SLIDES[i]
   const last = i === SLIDES.length - 1
 
@@ -51,7 +51,7 @@ export default function Welcome({ onDone }) {
 
   const skip = () => {
     track('welcome_skip', { slide: i + 1 })
-    onDone()
+    onDone(i)
   }
 
   return (
@@ -114,7 +114,7 @@ export default function Welcome({ onDone }) {
               onClick={() => {
                 if (last) {
                   track('welcome_done')
-                  onDone()
+                  onDone(i)
                 } else setI(i + 1)
               }}
             >

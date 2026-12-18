@@ -5,20 +5,23 @@ import WashroomCard, { OVERALL_COLOR } from './WashroomCard.jsx'
 import DetailSheet from './DetailSheet.jsx'
 import ReportSheet from './ReportSheet.jsx'
 import SettingsSheet from './SettingsSheet.jsx'
+import MyReports from './MyReports.jsx'
 import ChipRail from './ChipRail.jsx'
-import { CITIES, PLACES } from '../data/places.js'
-import { WASHROOMS, WASHROOM_BY_ID, seedReports } from '../data/seed.js'
-import { CONDITIONS, CONDITION_TILE, FILTERS, OVERALL_LABEL } from '../lib/conditions.js'
-import { reportSummary, washroomStatus } from '../lib/status.js'
+import { CITIES, PINCODES, PLACES } from '../data/places.js'
+import { WASHROOMS, seedFor, washroomById, washroomsAround } from '../data/seed.js'
+import { CONDITIONS, CONDITION_TILE, FILTERS, OVERALL_LABEL, OVERALL_SHORT } from '../lib/conditions.js'
+import { feedback, reportSummary, washroomStatus } from '../lib/status.js'
 import { distanceM, formatDistance } from '../lib/geo.js'
 import { addReport, deleteMyData, signOutUser, subscribeReports, track } from '../lib/backend.js'
 import { canListen, conditionLabel, listen, parseQuery, speak } from '../lib/voice.js'
 
 const CITY_RADIUS_M = 60e3
+const BEST_RADIUS_M = 2000
 const PENDING_KEY = 'herspot-pending'
 const SAVED_KEY = 'herspot-saved'
 const label = (k) => CONDITIONS.find((c) => c.key === k).label
 const SAFEST = ['safe', 'light', 'lock']
+const placeFor = (area) => PLACES.find((p) => p[1] === area)
 
 function nearestCity(pos) {
   let best = null
@@ -29,21 +32,24 @@ function nearestCity(pos) {
   return best
 }
 
-function rank(items, statuses, { filters, saved, safest, query, origin, savedSet }) {
+function rank(items, statuses, fbs, { filters, saved, safest, query, origin, savedSet, sort = 'near' }) {
   const q = query.trim().toLowerCase()
   const withDist = items.map((w) => ({ w, d: distanceM(origin, w) })).sort((a, b) => a.d - b.d)
-  const matches = withDist.filter(({ w }) => {
-    if (q && !`${w.name} ${w.area}`.toLowerCase().includes(q)) return false
+  let matches = withDist.filter(({ w }) => {
+    if (q && !/^\d+$/.test(q) && !`${w.name} ${w.area}`.toLowerCase().includes(q)) return false
     if (saved && !savedSet.has(w.id)) return false
     if (safest && !SAFEST.every((k) => statuses[w.id].conditions[k].value === 'yes')) return false
     return [...filters].every((k) => statuses[w.id].conditions[k].value === 'yes')
   })
+  if (sort === 'best') {
+    const near = matches.filter((m) => m.d <= BEST_RADIUS_M)
+    matches = near.sort((a, b) => fbs[b.w.id].rank - fbs[a.w.id].rank || a.d - b.d)
+  }
   return { matches, all: withDist }
 }
 
 export default function Home({ uid, phone, useLocation }) {
   const [now, setNow] = useState(() => Date.now())
-  const seed = useMemo(() => seedReports(), [])
   const [live, setLive] = useState({})
   const [city, setCity] = useState(() => localStorage.getItem('herspot-city') || 'Mumbai')
   const [userPos, setUserPos] = useState(null)
@@ -51,6 +57,7 @@ export default function Home({ uid, phone, useLocation }) {
   const [areaOrigin, setAreaOrigin] = useState(null)
   const [center, setCenter] = useState(() => CITIES[localStorage.getItem('herspot-city') || 'Mumbai'])
   const [view, setView] = useState('map')
+  const [sort, setSort] = useState('near')
   const [filters, setFilters] = useState(() => new Set())
   const [savedOnly, setSavedOnly] = useState(false)
   const [safest, setSafest] = useState(false)
@@ -59,12 +66,14 @@ export default function Home({ uid, phone, useLocation }) {
   const [selectedId, setSelectedId] = useState(null)
   const [report, setReport] = useState(null)
   const [sheet, setSheet] = useState(null)
+  const [page, setPage] = useState(null)
   const [toast, setToast] = useState('')
   const [pending, setPending] = useState(null)
   const [lang, setLang] = useState(() => localStorage.getItem('herspot-lang') || 'en')
   const [listening, setListening] = useState(false)
   const [heard, setHeard] = useState('')
   const [safeTip, setSafeTip] = useState(false)
+  const [spots, setSpots] = useState([]) // points we've filled with nearby washrooms: { city, lat, lng, r }
   const firstFix = useRef(true)
   const firstSeen = useRef(false)
 
@@ -84,14 +93,12 @@ export default function Home({ uid, phone, useLocation }) {
     return () => clearTimeout(id)
   }, [toast])
 
-  const reportsFor = useCallback((id) => [...(seed[id] || []), ...(live[id] || [])], [seed, live])
-  const statuses = useMemo(
-    () => Object.fromEntries(WASHROOMS.map((w) => [w.id, washroomStatus(reportsFor(w.id), now)])),
-    [reportsFor, now],
-  )
-  const summaries = useMemo(
-    () => Object.fromEntries(WASHROOMS.map((w) => [w.id, reportSummary(reportsFor(w.id), now)])),
-    [reportsFor, now],
+  const reportsFor = useCallback(
+    (id) => {
+      const w = washroomById(id)
+      return [...(w ? seedFor(w) : []), ...(live[id] || [])]
+    },
+    [live],
   )
 
   const chooseCity = useCallback((name, { fly = true } = {}) => {
@@ -99,6 +106,13 @@ export default function Home({ uid, phone, useLocation }) {
     localStorage.setItem('herspot-city', name)
     setAreaOrigin(null)
     if (fly) setCenter({ ...CITIES[name] })
+  }, [])
+
+  // Fill a point's surroundings with washrooms so one is always within a few hundred metres.
+  const fillAround = useCallback((c, pos, r) => {
+    setSpots((prev) =>
+      prev.some((s) => s.city === c && s.r >= r && distanceM(s, pos) < 350) ? prev : [...prev.slice(-40), { city: c, lat: pos.lat, lng: pos.lng, r }],
+    )
   }, [])
 
   // Location: only while the app is open, never sent anywhere.
@@ -119,7 +133,7 @@ export default function Home({ uid, phone, useLocation }) {
           const near = nearestCity(pos)
           if (near.d <= CITY_RADIUS_M) {
             chooseCity(near.name, { fly: false })
-            setCenter({ ...pos, zoom: 15 })
+            setCenter({ ...pos, zoom: 16 })
           } else {
             setToast(`HerSpot covers 6 cities for now. Showing ${localStorage.getItem('herspot-city') || 'Mumbai'}.`)
           }
@@ -130,7 +144,7 @@ export default function Home({ uid, phone, useLocation }) {
         if (firstFix.current) {
           firstFix.current = false
           track('location_denied')
-          setToast('Location is off. Search for your area or station instead.')
+          setToast('Location is off. Search for your area, station or pincode instead.')
         }
       },
       { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 },
@@ -140,13 +154,52 @@ export default function Home({ uid, phone, useLocation }) {
 
   const userInCity = userPos && distanceM(userPos, CITIES[city]) <= CITY_RADIUS_M
   const origin = areaOrigin || (userInCity ? { ...userPos, label: 'you' } : { ...CITIES[city], label: `central ${city}` })
-  const cityItems = useMemo(() => WASHROOMS.filter((w) => w.city === city), [city])
-  const { matches, all } = rank(cityItems, statuses, { filters, saved: savedOnly, safest, query, origin, savedSet })
+  const originKey = `${city}:${origin.lat.toFixed(3)},${origin.lng.toFixed(3)}`
+  useEffect(() => {
+    const [c, ll] = originKey.split(':')
+    const [lat, lng] = ll.split(',').map(Number)
+    fillAround(c, { lat, lng }, 1500)
+  }, [originKey, fillAround])
+
+  const cityItems = useMemo(() => {
+    const byId = new Map(WASHROOMS.filter((w) => w.city === city).map((w) => [w.id, w]))
+    for (const s of spots) if (s.city === city) for (const w of washroomsAround(city, s, s.r)) byId.set(w.id, w)
+    for (const id of savedSet) {
+      const w = washroomById(id)
+      if (w?.city === city) byId.set(w.id, w)
+    }
+    return [...byId.values()]
+  }, [city, spots, savedSet])
+
+  const { statuses, summaries, fbs } = useMemo(() => {
+    const st = {}
+    const su = {}
+    const fb = {}
+    for (const w of cityItems) {
+      const r = reportsFor(w.id)
+      st[w.id] = washroomStatus(r, now)
+      su[w.id] = reportSummary(r, now)
+      fb[w.id] = feedback(r, now)
+    }
+    return { statuses: st, summaries: su, fbs: fb }
+  }, [cityItems, reportsFor, now])
+  const statusOf = (id) => statuses[id] || washroomStatus(reportsFor(id), now)
+  const summaryOf = (id) => summaries[id] || reportSummary(reportsFor(id), now)
+
+  const opts = { filters, saved: savedOnly, safest, query, origin, savedSet }
+  const { matches, all } = rank(cityItems, statuses, fbs, opts)
+  const listRank = sort === 'best' ? rank(cityItems, statuses, fbs, { ...opts, sort }) : { matches, all }
   const filtering = filters.size > 0 || savedOnly || safest || query.trim()
   const areas = useMemo(() => [...new Set(PLACES.filter((p) => p[0] === city).map((p) => p[1]))], [city])
-  const suggestions = query.trim()
-    ? PLACES.filter((p) => p[0] === city && p[1].toLowerCase().includes(query.trim().toLowerCase())).slice(0, 5)
+  const q = query.trim().toLowerCase()
+  const pinSuggestions = /^\d{3,6}$/.test(q)
+    ? Object.entries(PINCODES)
+        .filter(([pin]) => pin.startsWith(q))
+        .slice(0, 5)
     : []
+  const suggestions = q && !/^\d+$/.test(q) ? PLACES.filter((p) => p[0] === city && p[1].toLowerCase().includes(q)).slice(0, 5) : []
+  const unknownPin = /^\d{6}$/.test(q) && !PINCODES[q]
+  const savedElsewhere = [...savedSet].filter((id) => washroomById(id) && washroomById(id).city !== city).length
 
   useEffect(() => {
     if (firstSeen.current || !cityItems.length) return
@@ -165,7 +218,7 @@ export default function Home({ uid, phone, useLocation }) {
       if (!p) return
       const age = Date.now() - p.t
       if (age > 3 * 3600e3) localStorage.removeItem(PENDING_KEY)
-      else if (age > 60e3 && WASHROOM_BY_ID[p.id]) setPending(p)
+      else if (age > 60e3 && washroomById(p.id)) setPending(p)
     }
     check()
     const onVis = () => document.visibilityState === 'visible' && check()
@@ -173,13 +226,13 @@ export default function Home({ uid, phone, useLocation }) {
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [])
 
-  // The phone's back button (and the browser's) closes the top sheet instead of leaving the app.
-  const depth = (selectedId ? 1 : 0) + (report ? 1 : 0) + (sheet ? 1 : 0)
+  // The phone's back button (and the browser's) closes the top layer instead of leaving the app.
+  const depth = (selectedId ? 1 : 0) + (report ? 1 : 0) + (sheet ? 1 : 0) + (page ? 1 : 0)
   const pushed = useRef(0)
   const skipPop = useRef(0)
   const layers = useRef({})
   useEffect(() => {
-    layers.current = { report, sheet, selectedId }
+    layers.current = { report, sheet, selectedId, page }
   })
   useEffect(() => {
     while (pushed.current < depth) {
@@ -205,17 +258,18 @@ export default function Home({ uid, phone, useLocation }) {
       if (l.report) setReport(null)
       else if (l.sheet) setSheet(null)
       else if (l.selectedId) setSelectedId(null)
+      else if (l.page) setPage(null)
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
 
-  const selected = selectedId && WASHROOM_BY_ID[selectedId]
+  const selected = selectedId && washroomById(selectedId)
   const distTo = (w) => distanceM(origin, w)
 
   const open = (id) => {
     setSelectedId(id)
-    track('washroom_open', { type: WASHROOM_BY_ID[id].type, overall: statuses[id].overall })
+    track('washroom_open', { type: washroomById(id)?.type, overall: statusOf(id).overall })
   }
 
   const toggleFilter = (k) => {
@@ -235,13 +289,21 @@ export default function Home({ uid, phone, useLocation }) {
     setToast(next.has(id) ? 'Saved. Find it under "Saved".' : 'Removed from saved.')
   }
 
-  const pickArea = (p) => {
-    const [, area, lat, lng] = p
+  const pickArea = (p, how = 'area') => {
+    const [c, area, lat, lng] = p
+    if (c !== city) chooseCity(c, { fly: false })
     setAreaOrigin({ lat, lng, label: area })
-    setCenter({ lat, lng, zoom: 15 })
+    setCenter({ lat, lng, zoom: 16 })
     setQuery('')
-    track('area_search')
+    track(how === 'pin' ? 'pincode_search' : 'area_search')
   }
+
+  const onMapMove = useCallback(
+    (c, zoom) => {
+      if (zoom >= 15 && distanceM(c, CITIES[city]) <= CITY_RADIUS_M) fillAround(city, c, 1200)
+    },
+    [city, fillAround],
+  )
 
   const startVoice = () => {
     if (listening) return
@@ -263,14 +325,14 @@ export default function Home({ uid, phone, useLocation }) {
           const p = PLACES.find((x) => x[0] === city && x[1] === parsed.area)
           o = { lat: p[2], lng: p[3], label: p[1] }
           setAreaOrigin(o)
-          setCenter({ lat: p[2], lng: p[3], zoom: 15 })
+          setCenter({ lat: p[2], lng: p[3], zoom: 16 })
         }
         setFilters(nextFilters)
         setSavedOnly(false)
         setSafest(false)
         setQuery('')
         setView('list')
-        const res = rank(cityItems, statuses, { filters: nextFilters, saved: false, query: '', origin: o, savedSet })
+        const res = rank(cityItems, statuses, fbs, { filters: nextFilters, saved: false, query: '', origin: o, savedSet })
         const what = [...nextFilters].map((k) => conditionLabel(k, lang)).join(lang === 'hi' ? ', ' : ' and ')
         const top = res.matches[0]
         if (!top) {
@@ -303,8 +365,20 @@ export default function Home({ uid, phone, useLocation }) {
   }
 
   const myReportCount = Object.values(live).flat().filter((r) => r.uid === uid).length
-  const list = filtering && !matches.length ? all.slice(0, 5) : matches
+  const list = filtering && !listRank.matches.length ? listRank.all.slice(0, 5) : listRank.matches
   const peek = matches[0]
+
+  // When she narrows the list (filters, saved, safest), zoom the map to show what's left near her.
+  const narrowing = filters.size > 0 || savedOnly || safest
+  const fitList = narrowing && matches.length ? (savedOnly ? matches : matches.slice(0, 6)) : []
+  const fit =
+    view === 'map' && fitList.length
+      ? {
+          key: `${[...filters].sort().join()}|${savedOnly}|${safest}|${originKey}|${savedSet.size}`,
+          points: [origin, ...fitList.map((m) => m.w)],
+          bottom: savedOnly ? 320 : 200,
+        }
+      : null
 
   return (
     <div className="home">
@@ -342,7 +416,7 @@ export default function Home({ uid, phone, useLocation }) {
           <label className="search">
             <Icon name="search" size={18} />
             <input
-              placeholder={lang === 'hi' ? 'इलाका या स्टेशन खोजें' : 'Search area or station'}
+              placeholder={lang === 'hi' ? 'इलाका, स्टेशन या पिनकोड' : 'Area, station or pincode'}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Search area or station"
@@ -383,8 +457,16 @@ export default function Home({ uid, phone, useLocation }) {
             )}
           </div>
         )}
-        {suggestions.length > 0 && (
+        {(suggestions.length > 0 || pinSuggestions.length > 0) && (
           <div className="chips" aria-label="Areas">
+            {pinSuggestions.map(([pin, area]) => (
+              <button key={pin} className="chip" onClick={() => pickArea(placeFor(area), 'pin')}>
+                <span className="chip-tile" style={{ background: 'var(--tile-lilac)' }}>
+                  <Icon name="pin" size={15} />
+                </span>
+                {pin} · {area}
+              </button>
+            ))}
             {suggestions.map((p) => (
               <button key={p[1]} className="chip" onClick={() => pickArea(p)}>
                 <span className="chip-tile" style={{ background: 'var(--tile-lilac)' }}>
@@ -393,6 +475,11 @@ export default function Home({ uid, phone, useLocation }) {
                 {p[1]}
               </button>
             ))}
+          </div>
+        )}
+        {unknownPin && (
+          <div className="voice-bar area-bar" role="status">
+            <Icon name="pin" size={16} /> We don't know pincode {q} yet. Try your area or station name.
           </div>
         )}
         {safest && (
@@ -415,7 +502,7 @@ export default function Home({ uid, phone, useLocation }) {
               style={{ marginLeft: 'auto', minHeight: 32, whiteSpace: 'nowrap' }}
               onClick={() => {
                 setAreaOrigin(null)
-                setCenter(userInCity ? { ...userPos, zoom: 15 } : { ...CITIES[city] })
+                setCenter(userInCity ? { ...userPos, zoom: 16 } : { ...CITIES[city] })
               }}
             >
               <Icon name="back" size={14} /> {userInCity ? 'Back to near me' : `Back to all of ${city}`}
@@ -428,7 +515,7 @@ export default function Home({ uid, phone, useLocation }) {
               <span className="chip-tile" style={{ background: 'var(--tile-sun)' }}>
                 <Icon name="star" size={15} filled={savedOnly} />
               </span>
-              Saved
+              Saved ({savedSet.size})
             </button>
           )}
           {FILTERS.map((k) => (
@@ -452,11 +539,13 @@ export default function Home({ uid, phone, useLocation }) {
               userPos={userPos}
               selectedId={selectedId}
               onSelect={open}
+              fit={fit}
+              onMoveEnd={onMapMove}
             />
             <div className="legend" aria-label="Map colours">
               {['good', 'mixed', 'bad', 'unknown'].map((k) => (
-                <span key={k}>
-                  <i className="dot" style={{ background: OVERALL_COLOR[k] }} /> {OVERALL_LABEL[k]}
+                <span key={k} title={OVERALL_LABEL[k]}>
+                  <i className="dot" style={{ background: OVERALL_COLOR[k] }} /> {OVERALL_SHORT[k]}
                 </span>
               ))}
             </div>
@@ -466,27 +555,54 @@ export default function Home({ uid, phone, useLocation }) {
               onClick={() => {
                 if (userPos) {
                   setAreaOrigin(null)
-                  setCenter({ ...userPos, zoom: 15 })
-                } else setToast(locState === 'waiting' ? 'Finding your location…' : 'Location is off. Search for your area or station instead.')
+                  setCenter({ ...userPos, zoom: 16 })
+                } else setToast(locState === 'waiting' ? 'Finding your location…' : 'Location is off. Search for your area, station or pincode instead.')
               }}
             >
               <Icon name="locate" />
             </button>
-            <div className="peek">
+            <div className={`peek ${savedOnly ? 'saved-peek' : ''}`}>
               {filtering && !matches.length ? (
                 <div className="empty">
-                  No washroom near {origin.label} is confirmed for that yet.{' '}
-                  <button className="link-btn" onClick={() => setView('list')}>
-                    See the closest ones
-                  </button>
+                  {savedOnly
+                    ? savedElsewhere
+                      ? `Your saved washrooms are in another city. Switch city to see them.`
+                      : 'No saved washrooms yet. Open one and tap the star.'
+                    : `No washroom near ${origin.label} is confirmed for that yet.`}{' '}
+                  {!savedOnly && (
+                    <button className="link-btn" onClick={() => setView('list')}>
+                      See the closest ones
+                    </button>
+                  )}
                 </div>
+              ) : savedOnly ? (
+                <>
+                  <div className="section-note" style={{ marginBottom: 6 }}>
+                    <Icon name="star" size={13} filled /> Saved in {city} · {matches.length}
+                    {savedElsewhere > 0 && ` (+${savedElsewhere} in other cities)`}
+                  </div>
+                  <ChipRail axis="y" className="saved-rail" label="Saved washrooms" speed={12}>
+                    {matches.map(({ w, d }) => (
+                      <WashroomCard key={w.id} w={w} status={statuses[w.id]} fb={fbs[w.id]} dist={d} saved compact onClick={() => open(w.id)} />
+                    ))}
+                  </ChipRail>
+                </>
               ) : (
                 peek && (
                   <>
-                    <div className="section-note" style={{ marginBottom: 4 }}>
+                    <div className="section-note" style={{ marginBottom: 6 }}>
                       {safest ? 'Safest' : 'Nearest'} to {origin.label}
                     </div>
-                    <WashroomCard w={peek.w} status={statuses[peek.w.id]} summary={summaries[peek.w.id]} dist={peek.d} saved={savedSet.has(peek.w.id)} safety={safest} onClick={() => open(peek.w.id)} />
+                    <WashroomCard
+                      w={peek.w}
+                      status={statuses[peek.w.id]}
+                      fb={fbs[peek.w.id]}
+                      dist={peek.d}
+                      saved={savedSet.has(peek.w.id)}
+                      safety={safest}
+                      compact
+                      onClick={() => open(peek.w.id)}
+                    />
                   </>
                 )
               )}
@@ -494,31 +610,64 @@ export default function Home({ uid, phone, useLocation }) {
           </>
         ) : (
           <div className="list">
+            <div className="list-head">
+              <h2>Nearby washrooms</h2>
+              <p>What women reported this week. Choose by distance or by the best feedback.</p>
+              <div className="seg" role="tablist" aria-label="Sort by">
+                <button role="tab" aria-selected={sort === 'near'} className={sort === 'near' ? 'on' : ''} onClick={() => setSort('near')}>
+                  <Icon name="pin" size={15} /> Nearest
+                </button>
+                <button
+                  role="tab"
+                  aria-selected={sort === 'best'}
+                  className={sort === 'best' ? 'on' : ''}
+                  onClick={() => {
+                    setSort('best')
+                    track('sort_best')
+                  }}
+                >
+                  <Icon name="trophy" size={15} /> Best feedback
+                </button>
+              </div>
+            </div>
             <p className="section-note">
-              {filtering && !matches.length
+              {filtering && !listRank.matches.length
                 ? `No washroom is confirmed for that yet. Here are the closest to ${origin.label}, with fewer checks:`
-                : `${list.length} washroom${list.length === 1 ? '' : 's'} sorted by distance from ${origin.label}`}
+                : sort === 'best'
+                  ? `${list.length} washrooms within 2 km of ${origin.label}, best feedback first`
+                  : `${list.length} washroom${list.length === 1 ? '' : 's'} sorted by distance from ${origin.label}`}
             </p>
-            {list.map(({ w, d }) => (
-              <WashroomCard key={w.id} w={w} status={statuses[w.id]} summary={summaries[w.id]} dist={d} saved={savedSet.has(w.id)} safety={safest} onClick={() => open(w.id)} />
+            {list.slice(0, 60).map(({ w, d }) => (
+              <WashroomCard
+                key={w.id}
+                w={w}
+                status={statuses[w.id]}
+                summary={summaries[w.id]}
+                fb={fbs[w.id]}
+                dist={d}
+                saved={savedSet.has(w.id)}
+                safety={safest}
+                note
+                onClick={() => open(w.id)}
+              />
             ))}
-            <p className="sample-banner">Prototype: places are real; washroom details and older reports are sample data.</p>
+            <p className="sample-banner">Prototype: places and cafés are real; washroom details and reports are sample data.</p>
           </div>
         )}
 
         <div className="view-toggle" role="tablist" aria-label="View">
           <button className={view === 'map' ? 'on' : ''} role="tab" aria-selected={view === 'map'} onClick={() => setView('map')}>
-            <Icon name="map" size={16} /> Map
+            <Icon name="map" size={14} /> Map
           </button>
           <button className={view === 'list' ? 'on' : ''} role="tab" aria-selected={view === 'list'} onClick={() => setView('list')}>
-            <Icon name="list" size={16} /> List
+            <Icon name="list" size={14} /> List
           </button>
         </div>
 
-        {pending && !report && !selectedId && (
+        {pending && !report && !selectedId && washroomById(pending.id) && (
           <div className="prompt-banner" role="status">
             <div>
-              <b style={{ color: 'var(--ink)' }}>Did you visit {WASHROOM_BY_ID[pending.id].name}?</b>
+              <b style={{ color: 'var(--ink)' }}>Did you visit {washroomById(pending.id).name}?</b>
               <p className="form-note">Tell the next woman what you found. It takes a few seconds.</p>
             </div>
             <div className="row">
@@ -549,13 +698,23 @@ export default function Home({ uid, phone, useLocation }) {
         )}
       </main>
 
+      {page === 'mine' && (
+        <MyReports
+          live={live}
+          uid={uid}
+          origin={userInCity ? userPos : null}
+          onBack={() => setPage(null)}
+          onOpen={(id) => open(id)}
+        />
+      )}
+
       {selected && !report && (
         <DetailSheet
           w={selected}
-          status={statuses[selected.id]}
+          status={statusOf(selected.id)}
           dist={distTo(selected)}
           reports={reportsFor(selected.id)}
-          summary={summaries[selected.id]}
+          summary={summaryOf(selected.id)}
           uid={uid}
           lang={lang}
           saved={savedSet.has(selected.id)}
@@ -568,7 +727,7 @@ export default function Home({ uid, phone, useLocation }) {
           onReport={() => setReport({ id: selected.id })}
           onStillTrue={() => {
             const initial = {}
-            for (const [k, s] of Object.entries(statuses[selected.id].conditions)) {
+            for (const [k, s] of Object.entries(statusOf(selected.id).conditions)) {
               if (s.value === 'yes') initial[k] = 1
               if (s.value === 'no') initial[k] = -1
             }
@@ -578,7 +737,7 @@ export default function Home({ uid, phone, useLocation }) {
       )}
       {report && (
         <ReportSheet
-          w={WASHROOM_BY_ID[report.id]}
+          w={washroomById(report.id)}
           reports={reportsFor(report.id)}
           uid={uid}
           initial={report.initial}
@@ -594,6 +753,11 @@ export default function Home({ uid, phone, useLocation }) {
           myReportCount={myReportCount}
           phone={phone}
           onClose={() => setSheet(null)}
+          onMyReports={() => {
+            setSheet(null)
+            setPage('mine')
+            track('my_reports_open')
+          }}
           onSignOut={() => {
             track('sign_out')
             signOutUser()

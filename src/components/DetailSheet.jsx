@@ -5,7 +5,7 @@ import { CONDITIONS, CONDITION_TILE, TYPE_LABEL, VALUE_LABEL, VALUE_LABEL_HI, OV
 import { directionsUrl, formatDistance, timeAgo, timeAgoHi, walkMinutes } from '../lib/geo.js'
 import { canReport } from '../lib/status.js'
 import { canSpeak, speak, stopSpeaking } from '../lib/voice.js'
-import { OVERALL_COLOR, TypeTile } from './WashroomCard.jsx'
+import { FeeBadge, OVERALL_COLOR, TypeTile } from './WashroomCard.jsx'
 import Mascot from './Mascot.jsx'
 import { track } from '../lib/backend.js'
 
@@ -23,6 +23,7 @@ function readAloudText(w, status, dist, lang) {
   if (lang === 'hi') {
     const parts = [`${w.name}.`]
     if (dist != null) parts.push(`${formatDistance(dist).replace('km', 'किलोमीटर').replace('m', 'मीटर')}, लगभग ${walkMinutes(dist)} मिनट पैदल।`)
+    if (w.fee) parts.push(`इस्तेमाल के ${w.fee} रुपये लगते हैं।`)
     for (const c of CONDITIONS) {
       const s = status.conditions[c.key]
       let line = `${c.hi}: ${VALUE_LABEL_HI[s.value]}`
@@ -34,6 +35,7 @@ function readAloudText(w, status, dist, lang) {
   }
   const parts = [`${w.name}.`]
   if (dist != null) parts.push(`${formatDistance(dist).replace('km', 'kilometres').replace(' m', ' metres')}, about ${walkMinutes(dist)} minutes walk.`)
+  if (w.fee) parts.push(`It charges ${w.fee} rupees to use.`)
   for (const c of CONDITIONS) {
     const s = status.conditions[c.key]
     let line = `${c.label}: ${VALUE_LABEL[s.value]}`
@@ -64,7 +66,7 @@ export default function DetailSheet({ w, status, summary, dist, reports, uid, sa
       sub={
         <>
           <span className="badge">{TYPE_LABEL[w.type]}</span>
-          {w.type === 'partner' && <span className="badge badge-free">Free to use, no purchase needed</span>}
+          <FeeBadge w={w} />
           {dist != null && (
             <span>
               {formatDistance(dist)} · {walkMinutes(dist)} min walk

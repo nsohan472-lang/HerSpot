@@ -10,7 +10,7 @@ function maskPhone(p) {
   return d.length === 10 ? `+91 ••••• ${d.slice(5)}` : 'your mobile number'
 }
 
-export default function SettingsSheet({ onClose, onSignOut, onDelete, myReportCount, phone }) {
+export default function SettingsSheet({ onClose, onSignOut, onDelete, onMyReports, myReportCount, phone }) {
   const [confirming, setConfirming] = useState(false)
   return (
     <Sheet title="Your account" onClose={onClose} label="Your account, privacy and sign out">
@@ -27,6 +27,17 @@ export default function SettingsSheet({ onClose, onSignOut, onDelete, myReportCo
             </div>
           </div>
         </div>
+        <button className="menu-row" onClick={onMyReports}>
+          <span className="menu-icon">
+            <Icon name="history" />
+          </span>
+          <span className="menu-text">
+            <b>My reports</b>
+            <span>Every washroom you reported, good or bad</span>
+          </span>
+          <span className="menu-count">{myReportCount}</span>
+          <Icon name="chevron" size={18} />
+        </button>
         <button className="btn btn-secondary btn-block signout-btn" onClick={onSignOut}>
           <Icon name="logout" /> Sign out
         </button>

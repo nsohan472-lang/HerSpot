@@ -100,3 +100,14 @@ test('report summary includes a report sent after the screen clock last ticked',
   assert.equal(s.recent[0].uid, 'me')
   assert.equal(s.weekCount, 2)
 })
+
+test('feedback: share of positive answers this week, smoothed rank', async () => {
+  const { feedback, WEEK } = await import('./status.js')
+  const strong = Array.from({ length: 10 }, (_, i) => ({ uid: `u${i}`, t: now - HOUR, c: { clean: 1, water: i < 9 ? 1 : -1 } }))
+  const thin = [{ uid: 'x', t: now - HOUR, c: { clean: 1 } }]
+  const old = [{ uid: 'y', t: now - WEEK - HOUR, c: { clean: -1 } }]
+  assert.equal(feedback(strong, now).positive, 95)
+  assert.equal(feedback(thin, now).positive, 100)
+  assert.ok(feedback(strong, now).rank > feedback(thin, now).rank)
+  assert.deepEqual(feedback(old, now), { count: 0, positive: null, rank: 0.5 })
+})

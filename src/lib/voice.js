@@ -21,10 +21,9 @@ const WORDS = {
   water: ['water', 'pani', 'paani', 'पानी'],
   lock: ['lock', 'latch', 'kundi', 'taala', 'tala', 'कुंडी', 'ताला'],
   light: ['light', 'roshni', 'batti', 'रोशनी', 'बत्ती', 'लाइट'],
-  padBin: ['pad', 'dustbin', 'bin', 'पैड'],
+  pads: ['pad', 'pads', 'vending', 'machine', 'sanitary', 'पैड', 'मशीन'],
   safe: ['safe', 'surakshit', 'सुरक्षित', 'सेफ'],
   baby: ['baby', 'bachcha', 'bacche', 'diaper', 'nappy', 'feeding', 'care room', 'mother', 'फीडिंग', 'बच्चा', 'बच्चे', 'बेबी'],
-  free: ['free', 'muft', 'मुफ्त', 'मुफ़्त', 'फ्री'],
 }
 
 export function parseQuery(text, areas) {

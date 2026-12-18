@@ -15,7 +15,7 @@ function friendlyError(e) {
   return e?.message?.startsWith('Firebase') ? 'Something went wrong. Please try again.' : e?.message || 'Something went wrong.'
 }
 
-export default function SignIn() {
+export default function SignIn({ onBack }) {
   const [step, setStep] = useState('number')
   const [phone, setPhone] = useState('')
   const [code, setCode] = useState('')
@@ -60,10 +60,12 @@ export default function SignIn() {
     if (value.length !== 6) return
     setError('')
     setBusy(true)
+    sessionStorage.setItem('herspot-greet', '1')
     try {
       await confirmRef.current.confirm(value)
       track('signin_success')
     } catch (e) {
+      sessionStorage.removeItem('herspot-greet')
       track('signin_error', { at: 'verify', code: e?.code || 'unknown' })
       setError(friendlyError(e))
       setBusy(false)
@@ -74,20 +76,19 @@ export default function SignIn() {
     <div className="screen">
       <div className="hero short">
         <div className="hero-top">
-          {step === 'code' && (
-            <button
-              className="icon-btn hero-back"
-              aria-label="Back to mobile number"
-              onClick={() => {
-                setStep('number')
-                setCode('')
-                setError('')
-              }}
-            >
-              <Icon name="back" />
-            </button>
-          )}
-          <div className="wordmark" style={step === 'code' ? { marginRight: 'auto', marginLeft: 8 } : undefined}>
+          <button
+            className="icon-btn hero-back"
+            aria-label={step === 'code' ? 'Back to mobile number' : 'Back to welcome'}
+            onClick={() => {
+              if (step === 'number') return onBack?.()
+              setStep('number')
+              setCode('')
+              setError('')
+            }}
+          >
+            <Icon name="back" />
+          </button>
+          <div className="wordmark" style={{ marginRight: 'auto', marginLeft: 8 }}>
             Her<span>Spot</span>
           </div>
         </div>

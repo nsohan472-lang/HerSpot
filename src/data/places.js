@@ -115,3 +115,71 @@ export const PLACES = [
   ['Goa', 'Colva Beach', 15.2798, 73.9221, 'PV'],
   ['Goa', 'Vasco', 15.3982, 73.8113, 'RP'],
 ]
+
+// Real, well-known Mumbai cafés and restaurants at approximate locations (to within a few hundred metres).
+// Their washroom status and reports are sample data, kept positive or neutral: we make no claims about real businesses.
+export const MUMBAI_CAFES = [
+  ['Leopold Cafe', 'Colaba Causeway', 18.9228, 72.8318],
+  ['Cafe Mondegar', 'Colaba Causeway', 18.9264, 72.8319],
+  ['Theobroma', 'Colaba Causeway', 18.9211, 72.8313],
+  ['Kala Ghoda Cafe', 'Kala Ghoda', 18.929, 72.8328],
+  ['Trishna', 'Kala Ghoda', 18.9292, 72.8318],
+  ['Chetana', 'Kala Ghoda', 18.9287, 72.832],
+  ['Britannia & Co.', 'Ballard Estate', 18.9348, 72.8395],
+  ['Starbucks, Horniman Circle', 'Fort', 18.933, 72.8355],
+  ['Cafe Excelsior', 'Fort', 18.9392, 72.8331],
+  ['Yazdani Bakery', 'Fort', 18.936, 72.8352],
+  ['Mahesh Lunch Home', 'Fort', 18.9378, 72.834],
+  ['Pancham Puriwala', 'CSMT', 18.9408, 72.835],
+  ['Gaylord', 'Churchgate', 18.9318, 72.825],
+  ['Stadium Restaurant', 'Churchgate', 18.933, 72.8262],
+  ['Status Restaurant', 'Nariman Point', 18.9255, 72.823],
+  ['Kyani & Co.', 'Marine Lines', 18.9446, 72.8285],
+  ['Shree Thaker Bhojanalay', 'Kalbadevi', 18.95, 72.829],
+  ['Cafe Ideal', 'Girgaon Chowpatty', 18.9545, 72.813],
+  ['Soam', 'Girgaon Chowpatty', 18.9555, 72.8105],
+  ['Swati Snacks', 'Tardeo', 18.9705, 72.8125],
+  ['Sardar Pav Bhaji', 'Tardeo', 18.97, 72.813],
+  ['Cafe Noorani', 'Haji Ali', 18.981, 72.814],
+  ['Haji Ali Juice Centre', 'Haji Ali', 18.979, 72.8135],
+  ['The Bombay Canteen', 'Lower Parel', 19.0007, 72.8277],
+  ['Cafe Zoe', 'Lower Parel', 18.9985, 72.8285],
+  ['Aaswad', 'Dadar', 19.0213, 72.842],
+  ['Prakash Shakahari Upahar', 'Dadar', 19.0197, 72.8405],
+  ['Gomantak Boarding House', 'Dadar', 19.0178, 72.8442],
+  ['Cafe Madras', 'Matunga', 19.0274, 72.8555],
+  ['Ram Ashraya', 'Matunga', 19.027, 72.851],
+  ['Mani’s Lunch Home', 'Matunga', 19.0268, 72.854],
+  ['Candies', 'Bandra', 19.0558, 72.8273],
+  ['Elco Restaurant', 'Hill Road', 19.0545, 72.8335],
+  ['Hearsch Bakery', 'Bandra', 19.056, 72.83],
+  ['Prithvi Cafe', 'Juhu Beach', 19.1067, 72.8264],
+  ['Gajalee', 'Vile Parle', 19.0985, 72.846],
+]
+
+// Pincodes we can place (each points to an area above). Search accepts these.
+export const PINCODES = {
+  // Mumbai
+  400001: 'CSMT', 400020: 'Churchgate', 400002: 'Marine Lines', 400005: 'Colaba Causeway', 400021: 'Nariman Point',
+  400007: 'Grant Road', 400008: 'Mumbai Central', 400027: 'Byculla', 400013: 'Lower Parel', 400018: 'Worli Sea Face',
+  400014: 'Dadar', 400028: 'Shivaji Park', 400019: 'Matunga', 400031: 'Wadala', 400022: 'Sion', 400016: 'Mahim',
+  400050: 'Bandra', 400051: 'BKC', 400052: 'Khar', 400054: 'Santacruz', 400070: 'Kurla', 400071: 'Chembur',
+  400077: 'Ghatkopar', 400057: 'Vile Parle', 400049: 'Juhu Beach', 400069: 'Andheri', 400053: 'Lokhandwala',
+  400059: 'Marol', 400076: 'Powai', 400079: 'Vikhroli', 400063: 'Goregaon', 400064: 'Malad', 400067: 'Kandivali',
+  400092: 'Borivali', 400080: 'Mulund', 400601: 'Thane',
+  // Delhi
+  110001: 'Connaught Place', 110006: 'Chandni Chowk', 110005: 'Karol Bagh', 110023: 'Sarojini Nagar',
+  110024: 'Lajpat Nagar', 110016: 'Hauz Khas', 110017: 'Saket', 110019: 'Nehru Place', 110055: 'New Delhi Station',
+  // Bangalore
+  560001: 'MG Road', 560009: 'Majestic', 560002: 'KR Market', 560038: 'Indiranagar', 560034: 'Koramangala',
+  560011: 'Jayanagar', 560003: 'Malleshwaram', 560066: 'Whitefield',
+  // Hyderabad
+  500002: 'Charminar', 500001: 'Abids', 500003: 'Secunderabad Station', 500016: 'Ameerpet', 500034: 'Banjara Hills',
+  500033: 'Jubilee Hills', 500081: 'Hitech City', 500032: 'Gachibowli', 500072: 'Kukatpally',
+  // Pune
+  411001: 'Pune Station', 411005: 'Shivajinagar', 411004: 'FC Road', 411002: 'Laxmi Road', 411042: 'Swargate',
+  411014: 'Viman Nagar', 411038: 'Kothrud', 411057: 'Hinjewadi',
+  // Goa
+  403001: 'Panaji Market', 403507: 'Mapusa Market', 403516: 'Calangute Beach', 403601: 'Margao Station',
+  403802: 'Vasco', 403509: 'Anjuna',
+}

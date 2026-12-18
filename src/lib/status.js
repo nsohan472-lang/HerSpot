@@ -77,3 +77,20 @@ export function reportSummary(reports, now = Date.now(), latest = 5) {
     recent: [...reports].sort((a, b) => b.t - a.t).slice(0, latest),
   }
 }
+
+// Share of positive answers in the past week. `rank` is smoothed so 1 of 1 doesn't beat 18 of 20.
+export function feedback(reports, now = Date.now()) {
+  let yes = 0
+  let no = 0
+  let count = 0
+  for (const r of reports) {
+    if (now - r.t > WEEK) continue
+    count++
+    for (const v of Object.values(r.c || {})) {
+      if (v === 1) yes++
+      else if (v === -1) no++
+    }
+  }
+  const total = yes + no
+  return { count, positive: total ? Math.round((yes / total) * 100) : null, rank: (yes + 1) / (total + 2) }
+}

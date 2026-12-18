@@ -1,5 +1,5 @@
 import Icon from './Icons.jsx'
-import { KEY_CONDITIONS, OVERALL_LABEL, TYPE_LABEL, TYPE_ICON, CONDITIONS } from '../lib/conditions.js'
+import { KEY_CONDITIONS, OVERALL_SHORT, TYPE_LABEL, TYPE_ICON, CONDITIONS } from '../lib/conditions.js'
 import { formatDistance, timeAgo, walkMinutes } from '../lib/geo.js'
 
 export const OVERALL_COLOR = {
@@ -19,42 +19,54 @@ export function TypeTile({ type, size = 48 }) {
   )
 }
 
-export default function WashroomCard({ w, status, summary, dist, onClick, saved, safety }) {
+export function FeeBadge({ w }) {
+  if (!w.fee) return null
+  return (
+    <span className="fee-badge" title={`This washroom charges ₹${w.fee} to use`}>
+      ₹{w.fee} to use
+    </span>
+  )
+}
+
+// compact: the map's floating card (no condition chips). note: show the latest report's note (list).
+export default function WashroomCard({ w, status, summary, fb, dist, onClick, saved, safety, compact, note }) {
   const keys = safety ? ['safe', 'light', 'lock'] : KEY_CONDITIONS
   const overall = safety ? 'good' : status.overall
   const when = safety ? status.conditions.safe.lastReported : status.lastReported
+  const latestNote = note && summary?.recent.find((r) => r.n)
   return (
-    <button className="card" onClick={onClick}>
+    <button className={`card ${compact ? 'card-compact' : ''}`} onClick={onClick}>
       <div className="card-head">
-        <TypeTile type={w.type} />
+        <TypeTile type={w.type} size={compact ? 42 : 48} />
         <div className="card-main">
           <div className="card-title">
             {saved && <Icon name="star" size={15} filled className="inline-star" />}
             {w.name}
           </div>
           <div className="card-meta">
-            {TYPE_LABEL[w.type]}
-            {w.type === 'partner' && ' · free, no purchase needed'}
+            {TYPE_LABEL[w.type]} <FeeBadge w={w} />
           </div>
-          {summary?.weekCount > 0 && (
-            <div className="card-meta card-trust">
-              <Icon name="people" size={14} /> {summary.weekCount} report{summary.weekCount === 1 ? '' : 's'} this week
-            </div>
-          )}
         </div>
         {dist != null && (
           <div className="card-dist">
             <b>{formatDistance(dist)}</b>
-            <span className="card-meta">{walkMinutes(dist)} min walk</span>
+            <span className="card-meta">{walkMinutes(dist)} min</span>
           </div>
         )}
       </div>
-      <div className={`overall overall-${overall}`}>
-        <span className="dot" style={{ background: OVERALL_COLOR[overall] }} />
-        <span>{safety ? 'Women felt safe here' : OVERALL_LABEL[overall]}</span>
-        {when && <span className="when">· {timeAgo(when)}</span>}
+      <div className="card-status-row">
+        <span className={`overall overall-${overall}`}>
+          <span className="dot" style={{ background: OVERALL_COLOR[overall] }} />
+          {safety ? 'Felt safe' : OVERALL_SHORT[overall]}
+          {when && <span className="when">· {timeAgo(when)}</span>}
+        </span>
+        {fb?.count > 0 && fb.positive != null && (
+          <span className="card-trust" title={`${fb.positive}% of answers in the past week were positive`}>
+            <Icon name="people" size={14} /> {fb.positive}% positive · {fb.count} report{fb.count === 1 ? '' : 's'}
+          </span>
+        )}
       </div>
-      {(safety || status.overall !== 'unknown') && (
+      {!compact && (safety || status.overall !== 'unknown') && (
         <div className="mini-conds">
           {keys.map((k) => {
             const v = status.conditions[k].value
@@ -67,6 +79,11 @@ export default function WashroomCard({ w, status, summary, dist, onClick, saved,
             )
           })}
         </div>
+      )}
+      {latestNote && (
+        <p className="card-note">
+          “{latestNote.n}” <span>· {timeAgo(latestNote.t)}</span>
+        </p>
       )}
     </button>
   )
