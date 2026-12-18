@@ -69,3 +69,19 @@ test('tts: a failing voice service gives 502, not a crash', async () => {
   console.error = orig
   assert.equal(res.code, 502)
 })
+
+test('tts: a paid-only voice on a free plan falls back to the built-in calm voice', async () => {
+  process.env.ELEVENLABS_API_KEY = 'k'
+  process.env.ELEVENLABS_VOICE_ID = 'LIBRARY-VOICE'
+  const urls = []
+  const fakeFetch = async (url) => {
+    urls.push(url)
+    return /LIBRARY-VOICE/.test(url) ? { ok: false, status: 402, text: async () => 'paid_plan_required' } : { ok: true, arrayBuffer: async () => new Uint8Array([1]).buffer }
+  }
+  const res = mockRes()
+  await handler(req(), res, { ...ok, fetch: fakeFetch })
+  assert.equal(res.code, 200)
+  assert.equal(urls.length, 2)
+  assert.match(urls[1], /EXAVITQu4vr4xnSDxMaL/)
+  delete process.env.ELEVENLABS_VOICE_ID
+})

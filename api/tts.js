@@ -46,11 +46,16 @@ export default async function handler(req, res, deps = {}) {
   }
   if (/v2_5/.test(model)) body.language_code = lang === 'hi' ? 'hi' : 'en'
 
-  const r = await (deps.fetch || fetch)(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_64`, {
-    method: 'POST',
-    headers: { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
-    body: JSON.stringify(body),
-  })
+  const call = (v) =>
+    (deps.fetch || fetch)(`https://api.elevenlabs.io/v1/text-to-speech/${v}?output_format=mp3_44100_64`, {
+      method: 'POST',
+      headers: { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
+      body: JSON.stringify(body),
+    })
+  let r = await call(voice)
+  // Voice Library voices need a paid ElevenLabs plan. On the free plan, use the built-in calm voice instead,
+  // so read-aloud keeps working; the chosen voice takes over automatically once the plan allows it.
+  if (r.status === 402 && voice !== DEFAULT_VOICE) r = await call(DEFAULT_VOICE)
   if (!r.ok) {
     console.error('elevenlabs failed', r.status, (await r.text()).slice(0, 300))
     return res.status(502).json({ error: 'voice service failed', status: r.status })
