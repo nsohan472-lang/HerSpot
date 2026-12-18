@@ -169,3 +169,18 @@ export async function track(event, data = {}) {
     // usage tracking must never break the app
   }
 }
+
+// ---------- feedback (asked when she signs out) ----------
+// Stored at feedback/{id} = { uid, t, rating 1–5, tags?, text? }. Never shown to other users.
+export async function sendFeedback(uid, { rating, tags = [], text = '' }) {
+  const entry = { uid, rating, t: Date.now() }
+  if (tags.length) entry.tags = tags.join(',')
+  if (text.trim()) entry.text = text.trim().slice(0, 500)
+  if (MODE === 'demo') {
+    const all = JSON.parse(localStorage.getItem('herspot-demo-feedback') || '[]')
+    localStorage.setItem('herspot-demo-feedback', JSON.stringify([...all, entry]))
+    return
+  }
+  const { db, dbInstance } = await firebase()
+  await db.push(db.ref(dbInstance, 'feedback'), { ...entry, t: db.serverTimestamp() })
+}

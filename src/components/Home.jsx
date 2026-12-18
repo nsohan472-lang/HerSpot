@@ -7,12 +7,13 @@ import ReportSheet from './ReportSheet.jsx'
 import SettingsSheet from './SettingsSheet.jsx'
 import MyReports from './MyReports.jsx'
 import ChipRail from './ChipRail.jsx'
+import SignOutFeedback from './SignOutFeedback.jsx'
 import { CITIES, PINCODES, PLACES } from '../data/places.js'
 import { WASHROOMS, seedFor, washroomById, washroomsAround } from '../data/seed.js'
 import { CONDITIONS, CONDITION_TILE, FILTERS, OVERALL_LABEL, OVERALL_SHORT } from '../lib/conditions.js'
 import { feedback, reportSummary, washroomStatus } from '../lib/status.js'
 import { distanceM, formatDistance } from '../lib/geo.js'
-import { addReport, deleteMyData, signOutUser, subscribeReports, track } from '../lib/backend.js'
+import { addReport, deleteMyData, sendFeedback, signOutUser, subscribeReports, track } from '../lib/backend.js'
 import { canListen, conditionLabel, listen, parseQuery, speak } from '../lib/voice.js'
 
 const CITY_RADIUS_M = 60e3
@@ -789,12 +790,32 @@ export default function Home({ uid, phone, useLocation, onTour }) {
             track('my_reports_open')
           }}
           onSignOut={() => {
-            track('sign_out')
-            signOutUser()
+            setSheet('feedback')
+            track('signout_feedback_view')
           }}
           onDelete={async () => {
             track('account_delete')
             await deleteMyData(uid, live)
+          }}
+        />
+      )}
+      {sheet === 'feedback' && (
+        <SignOutFeedback
+          onBack={() => setSheet('settings')}
+          onClose={() => setSheet(null)}
+          onSkip={async () => {
+            await track('sign_out', { feedback: false })
+            signOutUser()
+          }}
+          onSubmit={async (fb) => {
+            try {
+              await sendFeedback(uid, fb)
+              sessionStorage.setItem('herspot-bye', 'thanks')
+            } catch {
+              // feedback must never stop her signing out
+            }
+            await track('sign_out', { feedback: true, rating: fb.rating })
+            signOutUser()
           }}
         />
       )}

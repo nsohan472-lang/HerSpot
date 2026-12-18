@@ -13,6 +13,12 @@
       "$eventId": {
         ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid"
       }
+    },
+    "feedback": {
+      "$feedbackId": {
+        ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid",
+        ".validate": "newData.hasChildren(['uid', 't', 'rating']) && newData.child('t').val() <= now && newData.child('rating').isNumber() && newData.child('rating').val() >= 1 && newData.child('rating').val() <= 5 && (!newData.child('text').exists() || (newData.child('text').isString() && newData.child('text').val().length <= 500)) && (!newData.child('tags').exists() || (newData.child('tags').isString() && newData.child('tags').val().length <= 200))"
+      }
     }
   }
 }

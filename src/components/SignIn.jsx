@@ -22,6 +22,11 @@ export default function SignIn({ onBack }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [wait, setWait] = useState(0)
+  const [bye] = useState(() => {
+    const v = sessionStorage.getItem('herspot-bye')
+    sessionStorage.removeItem('herspot-bye')
+    return v === 'thanks'
+  })
   const confirmRef = useRef(null)
   const codeInput = useRef(null)
 
@@ -167,6 +172,11 @@ export default function SignIn({ onBack }) {
                 )}
               </div>
             </>
+          )}
+          {step === 'number' && bye && (
+            <p className="bye-note" role="status">
+              Thank you for your feedback. You're signed out; see you soon.
+            </p>
           )}
           {MODE === 'demo' && <p className="demo-note">Demo mode: any number works, and the code is 123456.</p>}
           {error && (

@@ -382,3 +382,20 @@ p { margin: 0; }
 .saved-rail { -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 26px), transparent); padding-top: 6px; }
 .tour-layer { position: fixed; inset: 0; z-index: 1200; background: var(--bg); max-width: 520px; margin: 0 auto; animation: fade 0.2s ease; }
 .link-btn.city-link { display: inline; min-height: 0; padding: 0; font-weight: 800; color: var(--violet); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- v5: sign-out feedback ---- */
+.fb { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+.fb-hero { display: flex; align-items: center; gap: 12px; background: var(--surface); border-radius: 22px; padding: 12px 14px; box-shadow: var(--shadow-sm); font-size: 15px; color: var(--text); }
+.fb-hero .mascot { flex-shrink: 0; }
+.fb-faces { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.fb-faces button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 2px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-sm); border: 2px solid transparent; transition: all 0.18s ease; }
+.fb-faces button.on { border-color: var(--violet); background: var(--violet-50); transform: translateY(-2px); }
+.fb-face { font-size: 30px; line-height: 1; filter: saturate(0.85); }
+.fb-label { font-size: 11.5px; font-weight: 700; color: var(--muted); text-align: center; }
+.fb-faces button.on .fb-label { color: var(--violet); }
+.fb-q { font-weight: 700; color: var(--ink); margin-top: 4px; }
+.fb-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.fb-tags .chip { min-height: 36px; font-size: 14px; }
+.fb-text { width: 100%; border: 2px solid var(--line); border-radius: 16px; padding: 12px 14px; font: inherit; font-size: 16px; color: var(--ink); background: var(--surface); resize: none; }
+.fb-text:focus { outline: none; border-color: var(--violet-200); }
+.bye-note { background: var(--yes-bg); color: var(--yes-ink); border-radius: 14px; padding: 10px 14px; font-size: 15px; font-weight: 600; }
