@@ -4,7 +4,6 @@ import MapView from './MapView.jsx'
 import WashroomCard, { OVERALL_COLOR } from './WashroomCard.jsx'
 import DetailSheet from './DetailSheet.jsx'
 import ReportSheet from './ReportSheet.jsx'
-import EmergencySheet from './EmergencySheet.jsx'
 import SettingsSheet from './SettingsSheet.jsx'
 import { CITIES, PLACES } from '../data/places.js'
 import { WASHROOMS, WASHROOM_BY_ID, seedReports } from '../data/seed.js'
@@ -18,6 +17,7 @@ const CITY_RADIUS_M = 60e3
 const PENDING_KEY = 'herspot-pending'
 const SAVED_KEY = 'herspot-saved'
 const label = (k) => CONDITIONS.find((c) => c.key === k).label
+const SAFEST = ['safe', 'light', 'lock']
 
 function nearestCity(pos) {
   let best = null
@@ -28,12 +28,13 @@ function nearestCity(pos) {
   return best
 }
 
-function rank(items, statuses, { filters, saved, query, origin, savedSet }) {
+function rank(items, statuses, { filters, saved, safest, query, origin, savedSet }) {
   const q = query.trim().toLowerCase()
   const withDist = items.map((w) => ({ w, d: distanceM(origin, w) })).sort((a, b) => a.d - b.d)
   const matches = withDist.filter(({ w }) => {
     if (q && !`${w.name} ${w.area}`.toLowerCase().includes(q)) return false
     if (saved && !savedSet.has(w.id)) return false
+    if (safest && !SAFEST.every((k) => statuses[w.id].conditions[k].value === 'yes')) return false
     return [...filters].every((k) => statuses[w.id].conditions[k].value === 'yes')
   })
   return { matches, all: withDist }
@@ -51,6 +52,7 @@ export default function Home({ uid, useLocation }) {
   const [view, setView] = useState('map')
   const [filters, setFilters] = useState(() => new Set())
   const [savedOnly, setSavedOnly] = useState(false)
+  const [safest, setSafest] = useState(false)
   const [savedSet, setSavedSet] = useState(() => new Set(JSON.parse(localStorage.getItem(SAVED_KEY) || '[]')))
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState(null)
@@ -128,8 +130,8 @@ export default function Home({ uid, useLocation }) {
   const userInCity = userPos && distanceM(userPos, CITIES[city]) <= CITY_RADIUS_M
   const origin = areaOrigin || (userInCity ? { ...userPos, label: 'you' } : { ...CITIES[city], label: `central ${city}` })
   const cityItems = useMemo(() => WASHROOMS.filter((w) => w.city === city), [city])
-  const { matches, all } = rank(cityItems, statuses, { filters, saved: savedOnly, query, origin, savedSet })
-  const filtering = filters.size > 0 || savedOnly || query.trim()
+  const { matches, all } = rank(cityItems, statuses, { filters, saved: savedOnly, safest, query, origin, savedSet })
+  const filtering = filters.size > 0 || savedOnly || safest || query.trim()
   const areas = useMemo(() => [...new Set(PLACES.filter((p) => p[0] === city).map((p) => p[1]))], [city])
   const suggestions = query.trim()
     ? PLACES.filter((p) => p[0] === city && p[1].toLowerCase().includes(query.trim().toLowerCase())).slice(0, 5)
@@ -217,6 +219,7 @@ export default function Home({ uid, useLocation }) {
         }
         setFilters(nextFilters)
         setSavedOnly(false)
+        setSafest(false)
         setQuery('')
         setView('list')
         const res = rank(cityItems, statuses, { filters: nextFilters, saved: false, query: '', origin: o, savedSet })
@@ -269,13 +272,14 @@ export default function Home({ uid, useLocation }) {
           </select>
           <div className="spacer" />
           <button
-            className="sos-btn"
+            className={`safe-btn ${safest ? 'on' : ''}`}
+            aria-pressed={safest}
             onClick={() => {
-              setSheet('emergency')
-              track('emergency_open')
+              setSafest(!safest)
+              track('safest_nearby', { on: !safest })
             }}
           >
-            <Icon name="phone" size={18} /> Emergency
+            <Icon name="shield" size={18} /> Safest nearby
           </button>
         </div>
         <div className="topbar-row">
@@ -330,6 +334,15 @@ export default function Home({ uid, useLocation }) {
                 <Icon name="pin" size={14} /> {p[1]}
               </button>
             ))}
+          </div>
+        )}
+        {safest && (
+          <div className="voice-bar safe-bar" role="status">
+            <Icon name="shield" size={16} />
+            Showing washrooms women recently marked as felt safe, well lit, with a working lock.
+            <button className="link-btn" style={{ marginLeft: 'auto', minHeight: 24 }} aria-label="Stop showing safest" onClick={() => setSafest(false)}>
+              <Icon name="close" size={16} />
+            </button>
           </div>
         )}
         <div className="chips" aria-label="Filters">
@@ -388,9 +401,9 @@ export default function Home({ uid, useLocation }) {
                 peek && (
                   <>
                     <div className="section-note" style={{ marginBottom: 4 }}>
-                      Nearest to {origin.label}
+                      {safest ? 'Safest' : 'Nearest'} to {origin.label}
                     </div>
-                    <WashroomCard w={peek.w} status={statuses[peek.w.id]} dist={peek.d} saved={savedSet.has(peek.w.id)} onClick={() => open(peek.w.id)} />
+                    <WashroomCard w={peek.w} status={statuses[peek.w.id]} dist={peek.d} saved={savedSet.has(peek.w.id)} safety={safest} onClick={() => open(peek.w.id)} />
                   </>
                 )
               )}
@@ -404,7 +417,7 @@ export default function Home({ uid, useLocation }) {
                 : `${list.length} washroom${list.length === 1 ? '' : 's'} sorted by distance from ${origin.label}`}
             </p>
             {list.map(({ w, d }) => (
-              <WashroomCard key={w.id} w={w} status={statuses[w.id]} dist={d} saved={savedSet.has(w.id)} onClick={() => open(w.id)} />
+              <WashroomCard key={w.id} w={w} status={statuses[w.id]} dist={d} saved={savedSet.has(w.id)} safety={safest} onClick={() => open(w.id)} />
             ))}
             <p className="sample-banner">Prototype: places are real; washroom details and older reports are sample data.</p>
           </div>
@@ -492,7 +505,6 @@ export default function Home({ uid, useLocation }) {
           }}
         />
       )}
-      {sheet === 'emergency' && <EmergencySheet onClose={() => setSheet(null)} />}
       {sheet === 'settings' && (
         <SettingsSheet
           myReportCount={myReportCount}

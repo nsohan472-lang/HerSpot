@@ -23,8 +23,6 @@
   --accent: #5b7fa6;
   --accent-bg: #edf2f7;
   --accent-ink: #46668a;
-  --sos: #c17070;
-  --sos-bg: #faf0f0;
 
   --radius: 16px;
   --shadow: 0 1px 2px rgba(40, 40, 40, 0.04), 0 8px 24px rgba(40, 40, 40, 0.08);
@@ -107,7 +105,9 @@ p { margin: 0; }
   background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
   background-position: calc(100% - 15px) 19px, calc(100% - 10px) 19px; background-size: 5px 5px; background-repeat: no-repeat; }
 .spacer { flex: 1; }
-.sos-btn { min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--sos-bg); color: var(--sos); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.safe-btn { min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--surface); color: var(--yes-ink); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); transition: all 0.2s ease; }
+.safe-btn.on { background: var(--yes-bg); border-color: var(--yes); }
+.voice-bar.safe-bar { background: var(--yes-bg); color: var(--yes-ink); }
 .search { flex: 1; display: flex; align-items: center; gap: 8px; background: var(--surface); border-radius: 12px; min-height: 44px; padding: 0 4px 0 12px; color: var(--muted); }
 .search input { border: none; outline: none; flex: 1; min-width: 0; background: transparent; color: var(--ink); }
 .search .icon-btn { width: 40px; height: 40px; }
@@ -190,9 +190,6 @@ p { margin: 0; }
 .changes div { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15px; gap: 8px; }
 .changes div:last-child { border-bottom: none; }
 
-.call-btn { display: flex; align-items: center; gap: 14px; background: var(--surface); border-radius: var(--radius); padding: 16px; text-decoration: none; color: var(--ink); box-shadow: var(--shadow); min-height: 72px; }
-.call-btn strong { font-size: 22px; color: var(--sos); display: block; }
-.call-btn .cond-icon { background: var(--sos-bg); color: var(--sos); width: 48px; height: 48px; }
 .settings-list { background: var(--surface); border-radius: var(--radius); padding: 4px 16px; }
 .settings-list > * { display: flex; align-items: center; justify-content: space-between; min-height: 52px; border-bottom: 1px solid var(--line); width: 100%; text-align: left; text-decoration: none; color: var(--ink); }
 .settings-list > *:last-child { border-bottom: none; }
