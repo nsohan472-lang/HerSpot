@@ -47,7 +47,7 @@ export function onAuth(cb) {
 }
 
 let recaptcha = null
-export async function sendOtp(phone10, buttonId) {
+export async function sendOtp(phone10) {
   const phone = `+91${phone10}`
   if (MODE === 'demo') {
     return {
@@ -59,15 +59,20 @@ export async function sendOtp(phone10, buttonId) {
     }
   }
   const { auth, authInstance } = await firebase()
-  if (!recaptcha) recaptcha = new auth.RecaptchaVerifier(authInstance, buttonId, { size: 'invisible' })
+  // A brand-new hidden box for every attempt. reCAPTCHA refuses to render twice into the same
+  // element, so reusing the button (after a failed send, a resend, or going back) broke sign-in.
   try {
-    const result = await auth.signInWithPhoneNumber(authInstance, phone, recaptcha)
-    return { confirm: (code) => result.confirm(code) }
-  } catch (e) {
-    recaptcha.clear?.()
-    recaptcha = null
-    throw e
+    recaptcha?.clear()
+  } catch {
+    /* already gone */
   }
+  document.getElementById('recaptcha-box')?.remove()
+  const box = document.createElement('div')
+  box.id = 'recaptcha-box'
+  document.body.appendChild(box)
+  recaptcha = new auth.RecaptchaVerifier(authInstance, box, { size: 'invisible' })
+  const result = await auth.signInWithPhoneNumber(authInstance, phone, recaptcha)
+  return { confirm: (code) => result.confirm(code) }
 }
 
 // A short-lived proof that she's signed in, for the read-aloud voice service.

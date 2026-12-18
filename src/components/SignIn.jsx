@@ -48,7 +48,7 @@ export default function SignIn({ onBack }) {
     }
     setBusy(true)
     try {
-      confirmRef.current = await sendOtp(phone, 'send-otp')
+      confirmRef.current = await sendOtp(phone)
       track('signin_otp_sent')
       setStep('code')
       setWait(RESEND_AFTER)
