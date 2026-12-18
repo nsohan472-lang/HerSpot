@@ -8,7 +8,6 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "start": "serve -s dist -l ${PORT:-3000}",
     "test": "node --test src/lib/"
   },
   "dependencies": {
@@ -16,8 +15,7 @@
     "leaflet": "^1.9.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-leaflet": "^5.0.0",
-    "serve": "^14.2.8"
+    "react-leaflet": "^5.0.0"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",

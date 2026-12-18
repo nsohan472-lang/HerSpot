@@ -19,12 +19,12 @@ Without a Firebase config the app runs in **demo mode**: any number signs in wit
 1. In the Firebase console, enable **Authentication → Phone** and create a **Realtime Database**.
 2. Paste the web app's `firebaseConfig` object into `src/lib/firebaseConfig.js` (it must include `databaseURL`).
 3. Paste `database.rules.json` into **Realtime Database → Rules** and publish.
-4. Add the live domain (for example `herspot.up.railway.app`) under **Authentication → Settings → Authorized domains**.
+4. Add the live domain (for example `herspot.vercel.app`) under **Authentication → Settings → Authorized domains**.
 5. Real SMS codes need the Blaze (pay-as-you-go) plan. On the free plan, add test numbers under **Authentication → Phone → Phone numbers for testing**.
 
-## Deploy (Railway)
+## Deploy (Vercel)
 
-Railway builds with `npm run build` and starts with `npm start`, which serves `dist/` on `$PORT`.
+Vercel detects Vite: it runs `npm run build` and serves `dist/`. Pushes to `main` redeploy once the GitHub repo is connected to the Vercel project.
 
 ## What the data holds
 
