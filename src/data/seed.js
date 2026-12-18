@@ -135,8 +135,16 @@ export function washroomsAround(city, pos, radiusM = 1500) {
 }
 
 // A filler washroom id names its square, so it can be rebuilt (e.g. for "My reports") without a search.
+// Washrooms women added through the app (kept in step with the database by Home).
+const ADDED = new Map()
+export function setAddedPlaces(list) {
+  ADDED.clear()
+  for (const w of list) ADDED.set(w.id, w)
+}
+
 export function washroomById(id) {
   if (WASHROOM_BY_ID[id]) return WASHROOM_BY_ID[id]
+  if (ADDED.has(id)) return ADDED.get(id)
   const m = /^g-([a-z]+)-(-?\d+)-(-?\d+)$/.exec(id)
   if (!m) return null
   const city = Object.keys(CITIES).find((c) => slug(c) === m[1])
@@ -176,6 +184,7 @@ const reportCache = new Map()
 
 // Reports are timed relative to when the app opened, so the status looks live.
 export function seedFor(w, now = T0) {
+  if (w.added) return [] // never invent reports for a place a woman just added
   const key = `${w.id}@${now}`
   if (reportCache.has(key)) return reportCache.get(key)
   const r = rng(hash(w.id + ':reports'))
@@ -183,8 +192,8 @@ export function seedFor(w, now = T0) {
   const quality = w.real ? 0.65 + 0.35 * r() : r()
   const unchecked = !w.real && r() < 0.05
   const count = unchecked ? 0 : 4 + Math.floor(r() * 9)
-  const babyRate = { partner: 0.45, cafe: 0.35, railway: 0.25, public: 0.08 }[w.type]
-  const padsRate = { railway: 0.5, partner: 0.3, cafe: 0.2, public: 0.15 }[w.type]
+  const babyRate = { partner: 0.45, venue: 0.45, cafe: 0.35, railway: 0.25, public: 0.08 }[w.type]
+  const padsRate = { railway: 0.5, partner: 0.3, venue: 0.3, cafe: 0.2, public: 0.15 }[w.type]
   const baby = r() < babyRate
   const pads = r() < padsRate
   const p = {

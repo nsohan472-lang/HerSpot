@@ -46,7 +46,7 @@ function readAloudText(w, status, dist, lang) {
   return parts.join(' ')
 }
 
-export default function DetailSheet({ w, status, summary, dist, reports, uid, saved, lang, onToggleSave, onReport, onStillTrue, onClose, onDirections }) {
+export default function DetailSheet({ w, isNew, status, summary, dist, reports, uid, saved, lang, onToggleSave, onReport, onStillTrue, onClose, onDirections }) {
   const [open, setOpen] = useState(null)
   const [tip, setTip] = useState(() => !localStorage.getItem(TIP_KEY))
   const [speaking, setSpeaking] = useState(false)
@@ -65,6 +65,7 @@ export default function DetailSheet({ w, status, summary, dist, reports, uid, sa
       onClose={close}
       sub={
         <>
+          {isNew && <span className="new-badge">New</span>}
           <span className="badge">{TYPE_LABEL[w.type]}</span>
           <FeeBadge w={w} />
           {dist != null && (
@@ -80,6 +81,13 @@ export default function DetailSheet({ w, status, summary, dist, reports, uid, sa
         <span>{OVERALL_LABEL[status.overall]}</span>
         {status.lastReported && <span className="when">· last checked {timeAgo(status.lastReported)}</span>}
       </div>
+
+      {isNew && (
+        <p className="new-note">
+          A woman added this washroom {w.t ? `on ${new Date(w.t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : 'recently'}. Nobody else has
+          checked it yet. If you're there, tell others how it is.
+        </p>
+      )}
 
       <div className="actions">
         <a className="btn btn-primary" href={directionsUrl(w)} target="_blank" rel="noreferrer" onClick={onDirections}>

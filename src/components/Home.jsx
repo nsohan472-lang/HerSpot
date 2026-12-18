@@ -8,12 +8,15 @@ import SettingsSheet from './SettingsSheet.jsx'
 import MyReports from './MyReports.jsx'
 import ChipRail from './ChipRail.jsx'
 import SignOutFeedback from './SignOutFeedback.jsx'
+import AddWashroomSheet from './AddWashroomSheet.jsx'
+import Mascot from './Mascot.jsx'
 import { CITIES, PINCODES, PLACES } from '../data/places.js'
-import { WASHROOMS, seedFor, washroomById, washroomsAround } from '../data/seed.js'
+import { WASHROOMS, seedFor, setAddedPlaces, washroomById, washroomsAround } from '../data/seed.js'
+import { addsLeftToday, isUnconfirmed, nearbyDuplicates } from '../lib/addPlace.js'
 import { CONDITIONS, CONDITION_TILE, FILTERS, OVERALL_LABEL, OVERALL_SHORT } from '../lib/conditions.js'
 import { feedback, reportSummary, washroomStatus } from '../lib/status.js'
 import { distanceM, formatDistance } from '../lib/geo.js'
-import { addReport, deleteMyData, sendFeedback, signOutUser, subscribeReports, track } from '../lib/backend.js'
+import { addPlace, addReport, deleteMyData, sendFeedback, signOutUser, subscribePlaces, subscribeReports, track } from '../lib/backend.js'
 import { canListen, conditionLabel, listen, parseQuery, speak } from '../lib/voice.js'
 
 const CITY_RADIUS_M = 60e3
@@ -74,11 +77,22 @@ export default function Home({ uid, phone, useLocation, onTour }) {
   const [listening, setListening] = useState(false)
   const [heard, setHeard] = useState('')
   const [safeTip, setSafeTip] = useState(false)
+  const [added, setAdded] = useState([]) // washrooms women added
+  const [adding, setAdding] = useState(null) // null | { step: 'pin' } | { step: 'form', pos, city }
+  const lastCenter = useRef(null)
   const [spots, setSpots] = useState([]) // points we've filled with nearby washrooms: { city, lat, lng, r }
   const firstFix = useRef(true)
   const firstSeen = useRef(false)
 
   useEffect(() => subscribeReports(setLive), [])
+  useEffect(
+    () =>
+      subscribePlaces((list) => {
+        setAddedPlaces(list)
+        setAdded(list)
+      }),
+    [],
+  )
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 60e3)
     return () => clearInterval(id)
@@ -165,12 +179,13 @@ export default function Home({ uid, phone, useLocation, onTour }) {
   const cityItems = useMemo(() => {
     const byId = new Map(WASHROOMS.filter((w) => w.city === city).map((w) => [w.id, w]))
     for (const s of spots) if (s.city === city) for (const w of washroomsAround(city, s, s.r)) byId.set(w.id, w)
+    for (const w of added) if (w.city === city) byId.set(w.id, w)
     for (const id of savedSet) {
       const w = washroomById(id)
       if (w?.city === city) byId.set(w.id, w)
     }
     return [...byId.values()]
-  }, [city, spots, savedSet])
+  }, [city, spots, savedSet, added])
 
   const { statuses, summaries, fbs } = useMemo(() => {
     const st = {}
@@ -247,12 +262,12 @@ export default function Home({ uid, phone, useLocation, onTour }) {
   }, [])
 
   // The phone's back button (and the browser's) closes the top layer instead of leaving the app.
-  const depth = (selectedId ? 1 : 0) + (report ? 1 : 0) + (sheet ? 1 : 0) + (page ? 1 : 0)
+  const depth = (selectedId ? 1 : 0) + (report ? 1 : 0) + (sheet ? 1 : 0) + (page ? 1 : 0) + (adding ? 1 : 0)
   const pushed = useRef(0)
   const skipPop = useRef(0)
   const layers = useRef({})
   useEffect(() => {
-    layers.current = { report, sheet, selectedId, page }
+    layers.current = { report, sheet, selectedId, page, adding }
   })
   useEffect(() => {
     while (pushed.current < depth) {
@@ -276,6 +291,7 @@ export default function Home({ uid, phone, useLocation, onTour }) {
       pushed.current--
       const l = layers.current
       if (l.report) setReport(null)
+      else if (l.adding) setAdding(null)
       else if (l.sheet) setSheet(null)
       else if (l.selectedId) setSelectedId(null)
       else if (l.page) setPage(null)
@@ -320,6 +336,7 @@ export default function Home({ uid, phone, useLocation, onTour }) {
 
   const onMapMove = useCallback(
     (c, zoom) => {
+      lastCenter.current = c
       if (zoom >= 15 && distanceM(c, CITIES[city]) <= CITY_RADIUS_M) fillAround(city, c, 1200)
     },
     [city, fillAround],
@@ -380,11 +397,34 @@ export default function Home({ uid, phone, useLocation, onTour }) {
     })
   }
 
+  // Adding a missing washroom: 1) drop the pin, 2) name it.
+  const startAdd = () => {
+    setSelectedId(null)
+    setView('map')
+    if (userInCity) setCenter({ ...userPos, zoom: 17 })
+    else if (lastCenter.current) setCenter({ ...lastCenter.current, zoom: 17 })
+    setAdding({ step: 'pin' })
+    track('add_start')
+  }
+  const confirmPin = () => {
+    const pos = lastCenter.current || center
+    const near = nearestCity(pos)
+    if (near.d > CITY_RADIUS_M) {
+      setToast(`HerSpot covers 6 cities for now. Move the pin inside ${city}.`)
+      return
+    }
+    if (near.name !== city) chooseCity(near.name, { fly: false })
+    setAdding({ step: 'form', pos: { lat: pos.lat, lng: pos.lng }, city: near.name })
+  }
+  const isNew = (w) => isUnconfirmed(w, live[w.id])
+
   const submitReport = async (c) => {
     await addReport(report.id, uid, c)
   }
 
-  const myReportCount = Object.values(live).flat().filter((r) => r.uid === uid).length
+  const myReportCount = Object.values(live)
+    .flat()
+    .filter((r) => r.uid === uid).length
   const list = filtering && !listRank.matches.length ? listRank.all.slice(0, 5) : listRank.matches
   const peek = matches[0]
 
@@ -404,7 +444,12 @@ export default function Home({ uid, phone, useLocation, onTour }) {
     <div className="home">
       <header className="topbar">
         <div className="topbar-row">
-          <button className="icon-btn account-btn" aria-label="Your account, privacy and sign out" title="Your account and sign out" onClick={() => setSheet('settings')}>
+          <button
+            className="icon-btn account-btn"
+            aria-label="Your account, privacy and sign out"
+            title="Your account and sign out"
+            onClick={() => setSheet('settings')}
+          >
             <Icon name="user" />
           </button>
           <select className="city-select" value={city} onChange={(e) => chooseCity(e.target.value)} aria-label="City">
@@ -427,8 +472,8 @@ export default function Home({ uid, phone, useLocation, onTour }) {
               <Icon name="shield" size={18} /> Safest nearby
             </button>
             <div id="safest-tip" role="tooltip" className={`hover-tip ${safeTip ? 'show' : ''}`}>
-              <b>Safest nearby</b> shows only washrooms where women recently said all three: they <b>felt safe</b>, it was{' '}
-              <b>well lit</b>, and the <b>door locked</b>.
+              <b>Safest nearby</b> shows only washrooms where women recently said all three: they <b>felt safe</b>, it was <b>well lit</b>, and the{' '}
+              <b>door locked</b>.
             </div>
           </div>
         </div>
@@ -562,77 +607,117 @@ export default function Home({ uid, phone, useLocation, onTour }) {
               fit={fit}
               onMoveEnd={onMapMove}
             />
-            <div className="legend" aria-label="Map colours">
-              {['good', 'mixed', 'bad', 'unknown'].map((k) => (
-                <span key={k} title={OVERALL_LABEL[k]}>
-                  <i className="dot" style={{ background: OVERALL_COLOR[k] }} /> {OVERALL_SHORT[k]}
-                </span>
-              ))}
-            </div>
-            <button
-              className="icon-btn locate-btn"
-              aria-label="Centre on me"
-              onClick={() => {
-                if (userPos) {
-                  setAreaOrigin(null)
-                  setCenter({ ...userPos, zoom: 16 })
-                } else setToast(locState === 'waiting' ? 'Finding your location…' : 'Location is off. Search for your area, station or pincode instead.')
-              }}
-            >
-              <Icon name="locate" />
-            </button>
-            <div className={`peek ${savedOnly ? 'saved-peek' : ''}`}>
-              {filtering && !matches.length ? (
-                <div className="empty">
-                  {savedOnly ? (
-                    savedElsewhere ? (
-                      <>
-                        You have no saved washrooms in {city}. Your saved ones are in {cityLinks}. Tap a city to go there.
-                      </>
-                    ) : (
-                      'No saved washrooms yet. Open one and tap the star.'
-                    )
+            {adding?.step === 'pin' ? (
+              <>
+                <div className="pick-top" role="status">
+                  <Mascot size={40} mood="look" />
+                  <div>
+                    <b>Where is the washroom?</b>
+                    <span>Move the map so the pin sits on its entrance.</span>
+                  </div>
+                </div>
+                <svg className="pick-pin" width="44" height="56" viewBox="0 0 44 56" aria-hidden="true">
+                  <path d="M22 54S4 34 4 21a18 18 0 0 1 36 0c0 13-18 33-18 33z" fill="#6442ef" stroke="#fff" strokeWidth="3" />
+                  <circle cx="22" cy="21" r="7" fill="#fff" />
+                </svg>
+                <div className="pick-bar">
+                  <button className="btn btn-secondary" onClick={() => setAdding(null)}>
+                    Cancel
+                  </button>
+                  <button className="btn btn-primary" onClick={confirmPin}>
+                    Pin it here
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="legend" aria-label="Map colours">
+                  {['good', 'mixed', 'bad', 'unknown'].map((k) => (
+                    <span key={k} title={OVERALL_LABEL[k]}>
+                      <i className="dot" style={{ background: OVERALL_COLOR[k] }} /> {OVERALL_SHORT[k]}
+                    </span>
+                  ))}
+                </div>
+                <button
+                  className="icon-btn locate-btn"
+                  aria-label="Centre on me"
+                  onClick={() => {
+                    if (userPos) {
+                      setAreaOrigin(null)
+                      setCenter({ ...userPos, zoom: 16 })
+                    } else setToast(locState === 'waiting' ? 'Finding your location…' : 'Location is off. Search for your area, station or pincode instead.')
+                  }}
+                >
+                  <Icon name="locate" />
+                </button>
+                <button className="add-btn" onClick={startAdd} aria-label="Add a washroom that's missing from the map" title="Add a missing washroom">
+                  <Icon name="plus" /> Add
+                </button>
+                <div className={`peek ${savedOnly ? 'saved-peek' : ''}`}>
+                  {filtering && !matches.length ? (
+                    <div className="empty">
+                      {savedOnly ? (
+                        savedElsewhere ? (
+                          <>
+                            You have no saved washrooms in {city}. Your saved ones are in {cityLinks}. Tap a city to go there.
+                          </>
+                        ) : (
+                          'No saved washrooms yet. Open one and tap the star.'
+                        )
+                      ) : (
+                        `No washroom near ${origin.label} is confirmed for that yet.`
+                      )}{' '}
+                      {!savedOnly && (
+                        <button className="link-btn" onClick={() => setView('list')}>
+                          See the closest ones
+                        </button>
+                      )}
+                    </div>
+                  ) : savedOnly ? (
+                    <>
+                      <div className="section-note" style={{ marginBottom: 6 }}>
+                        <Icon name="star" size={13} filled /> Saved in {city} · {matches.length}
+                        {savedElsewhere > 0 && <> · also in {cityLinks}</>}
+                      </div>
+                      <ChipRail axis="y" className="saved-rail" label="Saved washrooms" speed={12}>
+                        {matches.map(({ w, d }) => (
+                          <WashroomCard
+                            key={w.id}
+                            w={w}
+                            status={statuses[w.id]}
+                            fb={fbs[w.id]}
+                            dist={d}
+                            saved
+                            compact
+                            isNew={isNew(w)}
+                            onClick={() => open(w.id)}
+                          />
+                        ))}
+                      </ChipRail>
+                    </>
                   ) : (
-                    `No washroom near ${origin.label} is confirmed for that yet.`
-                  )}{' '}
-                  {!savedOnly && (
-                    <button className="link-btn" onClick={() => setView('list')}>
-                      See the closest ones
-                    </button>
+                    peek && (
+                      <>
+                        <div className="section-note" style={{ marginBottom: 6 }}>
+                          {safest ? 'Safest' : 'Nearest'} to {origin.label}
+                        </div>
+                        <WashroomCard
+                          w={peek.w}
+                          status={statuses[peek.w.id]}
+                          fb={fbs[peek.w.id]}
+                          dist={peek.d}
+                          saved={savedSet.has(peek.w.id)}
+                          safety={safest}
+                          compact
+                          isNew={isNew(peek.w)}
+                          onClick={() => open(peek.w.id)}
+                        />
+                      </>
+                    )
                   )}
                 </div>
-              ) : savedOnly ? (
-                <>
-                  <div className="section-note" style={{ marginBottom: 6 }}>
-                    <Icon name="star" size={13} filled /> Saved in {city} · {matches.length}
-                    {savedElsewhere > 0 && <> · also in {cityLinks}</>}
-                  </div>
-                  <ChipRail axis="y" className="saved-rail" label="Saved washrooms" speed={12}>
-                    {matches.map(({ w, d }) => (
-                      <WashroomCard key={w.id} w={w} status={statuses[w.id]} fb={fbs[w.id]} dist={d} saved compact onClick={() => open(w.id)} />
-                    ))}
-                  </ChipRail>
-                </>
-              ) : (
-                peek && (
-                  <>
-                    <div className="section-note" style={{ marginBottom: 6 }}>
-                      {safest ? 'Safest' : 'Nearest'} to {origin.label}
-                    </div>
-                    <WashroomCard
-                      w={peek.w}
-                      status={statuses[peek.w.id]}
-                      fb={fbs[peek.w.id]}
-                      dist={peek.d}
-                      saved={savedSet.has(peek.w.id)}
-                      safety={safest}
-                      compact
-                      onClick={() => open(peek.w.id)}
-                    />
-                  </>
-                )
-              )}
-            </div>
+              </>
+            )}
           </>
         ) : (
           <div className="list">
@@ -674,21 +759,31 @@ export default function Home({ uid, phone, useLocation, onTour }) {
                 saved={savedSet.has(w.id)}
                 safety={safest}
                 note
+                isNew={isNew(w)}
                 onClick={() => open(w.id)}
               />
             ))}
+            <button className="list-add" onClick={startAdd}>
+              <Mascot size={44} mood="happy" />
+              <span>
+                <b>Know a washroom that's not here?</b>
+                Add it in 15 seconds so the next woman finds it.
+              </span>
+            </button>
             <p className="sample-banner">Prototype: places and cafés are real; washroom details and reports are sample data.</p>
           </div>
         )}
 
-        <div className="view-toggle" role="tablist" aria-label="View">
-          <button className={view === 'map' ? 'on' : ''} role="tab" aria-selected={view === 'map'} onClick={() => setView('map')}>
-            <Icon name="map" size={14} /> Map
-          </button>
-          <button className={view === 'list' ? 'on' : ''} role="tab" aria-selected={view === 'list'} onClick={() => setView('list')}>
-            <Icon name="list" size={14} /> List
-          </button>
-        </div>
+        {!adding && (
+          <div className="view-toggle" role="tablist" aria-label="View">
+            <button className={view === 'map' ? 'on' : ''} role="tab" aria-selected={view === 'map'} onClick={() => setView('map')}>
+              <Icon name="map" size={14} /> Map
+            </button>
+            <button className={view === 'list' ? 'on' : ''} role="tab" aria-selected={view === 'list'} onClick={() => setView('list')}>
+              <Icon name="list" size={14} /> List
+            </button>
+          </div>
+        )}
 
         {pending && !report && !selectedId && washroomById(pending.id) && (
           <div className="prompt-banner" role="status">
@@ -724,15 +819,7 @@ export default function Home({ uid, phone, useLocation, onTour }) {
         )}
       </main>
 
-      {page === 'mine' && (
-        <MyReports
-          live={live}
-          uid={uid}
-          origin={userInCity ? userPos : null}
-          onBack={() => setPage(null)}
-          onOpen={(id) => open(id)}
-        />
-      )}
+      {page === 'mine' && <MyReports live={live} uid={uid} origin={userInCity ? userPos : null} onBack={() => setPage(null)} onOpen={(id) => open(id)} />}
 
       {selected && !report && (
         <DetailSheet
@@ -741,6 +828,7 @@ export default function Home({ uid, phone, useLocation, onTour }) {
           dist={distTo(selected)}
           reports={reportsFor(selected.id)}
           summary={summaryOf(selected.id)}
+          isNew={isNew(selected)}
           uid={uid}
           lang={lang}
           saved={savedSet.has(selected.id)}
@@ -761,7 +849,7 @@ export default function Home({ uid, phone, useLocation, onTour }) {
           }}
         />
       )}
-      {report && (
+      {report && washroomById(report.id) && (
         <ReportSheet
           w={washroomById(report.id)}
           reports={reportsFor(report.id)}
@@ -771,6 +859,30 @@ export default function Home({ uid, phone, useLocation, onTour }) {
           onClose={(done) => {
             setReport(null)
             if (done) setSelectedId(null)
+          }}
+        />
+      )}
+      {adding?.step === 'form' && (
+        <AddWashroomSheet
+          pos={adding.pos}
+          city={adding.city}
+          left={addsLeftToday(added, uid)}
+          duplicates={nearbyDuplicates(adding.pos, [...cityItems, ...washroomsAround(adding.city, adding.pos, 150)])}
+          onBack={() => setAdding({ step: 'pin' })}
+          onClose={() => setAdding(null)}
+          onOpen={(id) => {
+            setAdding(null)
+            open(id)
+            track('add_duplicate_picked')
+          }}
+          onSave={async (place) => {
+            const id = await addPlace(uid, place)
+            track('add_saved', { type: place.type, paid: !!place.fee })
+            return id
+          }}
+          onReport={(id) => {
+            setAdding(null)
+            setReport({ id })
           }}
         />
       )}

@@ -29,7 +29,7 @@ export function FeeBadge({ w }) {
 }
 
 // compact: the map's floating card (no condition chips). note: show the latest report's note (list).
-export default function WashroomCard({ w, status, summary, fb, dist, onClick, saved, safety, compact, note }) {
+export default function WashroomCard({ w, status, summary, fb, dist, onClick, saved, safety, compact, note, isNew }) {
   const keys = safety ? ['safe', 'light', 'lock'] : KEY_CONDITIONS
   const overall = safety ? 'good' : status.overall
   const when = safety ? status.conditions.safe.lastReported : status.lastReported
@@ -44,7 +44,7 @@ export default function WashroomCard({ w, status, summary, fb, dist, onClick, sa
             {w.name}
           </div>
           <div className="card-meta">
-            {TYPE_LABEL[w.type]} <FeeBadge w={w} />
+            {isNew && <span className="new-badge">New</span>} {TYPE_LABEL[w.type]} <FeeBadge w={w} />
           </div>
         </div>
         {dist != null && (

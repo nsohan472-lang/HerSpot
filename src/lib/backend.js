@@ -18,6 +18,9 @@ async function firebase() {
 // ---------- demo mode (this device only) ----------
 const DEMO_USER = 'herspot-demo-user'
 const DEMO_REPORTS = 'herspot-demo-reports'
+const DEMO_PLACES = 'herspot-demo-places'
+const demoPlaceListeners = new Set()
+const readDemoPlaces = () => JSON.parse(localStorage.getItem(DEMO_PLACES) || '[]')
 const demoAuthListeners = new Set()
 const demoReportListeners = new Set()
 const readDemoReports = () => JSON.parse(localStorage.getItem(DEMO_REPORTS) || '{}')
@@ -155,6 +158,41 @@ export async function deleteMyData(uid, liveReports) {
   } catch {
     await auth.signOut(authInstance)
   }
+}
+
+// ---------- washrooms women added ----------
+// Stored at places/{id} = { uid, t, name, type, lat, lng, city, fee? }. Shown as "New" until another woman reports on it.
+export function subscribePlaces(cb) {
+  if (MODE === 'demo') {
+    demoPlaceListeners.add(cb)
+    cb(readDemoPlaces())
+    return () => demoPlaceListeners.delete(cb)
+  }
+  let unsub = () => {}
+  firebase().then(({ db, dbInstance }) => {
+    unsub = db.onValue(
+      db.ref(dbInstance, 'places'),
+      (snap) => cb(Object.entries(snap.val() || {}).map(([key, p]) => ({ ...p, id: `u-${key}`, added: true }))),
+      (err) => console.error('places subscription failed', err),
+    )
+  })
+  return () => unsub()
+}
+
+// Returns the new washroom's id.
+export async function addPlace(uid, place) {
+  const entry = { uid, t: Date.now(), name: place.name, type: place.type, lat: place.lat, lng: place.lng, city: place.city }
+  if (place.fee) entry.fee = place.fee
+  if (MODE === 'demo') {
+    const id = `u-d${Date.now()}`
+    const all = [...readDemoPlaces(), { ...entry, id, added: true }]
+    localStorage.setItem(DEMO_PLACES, JSON.stringify(all))
+    demoPlaceListeners.forEach((cb) => cb(all))
+    return id
+  }
+  const { db, dbInstance } = await firebase()
+  const ref = await db.push(db.ref(dbInstance, 'places'), { ...entry, t: db.serverTimestamp() })
+  return `u-${ref.key}`
 }
 
 // ---------- usage events for testing (no location, no phone number) ----------

@@ -19,7 +19,7 @@ export const CONDITION_TILE = {
   baby: 'var(--tile-peach)',
 }
 
-export const TYPE_ICON = { public: 'pin', railway: 'train', partner: 'store', cafe: 'cup' }
+export const TYPE_ICON = { public: 'pin', railway: 'train', partner: 'store', cafe: 'cup', venue: 'store' }
 
 export const FILTERS = ['clean', 'water', 'lock', 'pads', 'baby']
 
@@ -59,6 +59,7 @@ export const TYPE_LABEL = {
   railway: 'Railway / metro',
   partner: 'Partner venue',
   cafe: 'Café / restaurant',
+  venue: 'Shop / mall / hotel',
 }
 
 // Shown only when a washroom charges a fee.

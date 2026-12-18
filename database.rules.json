@@ -14,6 +14,13 @@
         ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid"
       }
     },
+    "places": {
+      ".read": "auth != null",
+      "$placeId": {
+        ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid",
+        ".validate": "newData.hasChildren(['uid', 't', 'name', 'type', 'lat', 'lng', 'city']) && newData.child('t').val() <= now && newData.child('name').isString() && newData.child('name').val().length >= 3 && newData.child('name').val().length <= 80 && newData.child('type').val().matches(/^(public|railway|cafe|venue)$/) && newData.child('lat').isNumber() && newData.child('lat').val() >= 6 && newData.child('lat').val() <= 37.5 && newData.child('lng').isNumber() && newData.child('lng').val() >= 68 && newData.child('lng').val() <= 98 && newData.child('city').isString() && newData.child('city').val().length <= 40 && (!newData.child('fee').exists() || newData.child('fee').val() === 5 || newData.child('fee').val() === 10 || newData.child('fee').val() === 20)"
+      }
+    },
     "feedback": {
       "$feedbackId": {
         ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid",
