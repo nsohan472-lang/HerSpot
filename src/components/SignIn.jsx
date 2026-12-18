@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { MODE, sendOtp, track } from '../lib/backend.js'
+import Mascot, { Clouds } from './Mascot.jsx'
 
 const RESEND_AFTER = 30
 
@@ -70,100 +71,109 @@ export default function SignIn() {
 
   return (
     <div className="screen">
-      <div className="screen-top">
-        <div className="wordmark">
-          Her<span>Spot</span>
+      <div className="hero short">
+        <div className="hero-top">
+          <div className="wordmark">
+            Her<span>Spot</span>
+          </div>
         </div>
+        <span className="sparkle" style={{ top: '36%', left: '22%' }}>
+          ✦
+        </span>
+        <Mascot size={124} mood={step === 'code' ? 'look' : 'happy'} prop="phone" />
+        <Clouds />
       </div>
-      <div className="screen-body">
-        {step === 'number' ? (
-          <>
-            <h1>Sign in with your mobile number</h1>
-            <p className="lead">So every report comes from a real person. Your number is never shown to anyone.</p>
-            <div>
-              <label className="field-label" htmlFor="phone">
-                Mobile number
-              </label>
+      <div className="panel">
+        <div className="panel-body">
+          {step === 'number' ? (
+            <>
+              <h1>Sign in with your mobile number</h1>
+              <p className="lead">So every report comes from a real person. Your number is never shown to anyone.</p>
+              <div>
+                <label className="field-label" htmlFor="phone">
+                  Mobile number
+                </label>
+                <div className="phone-field">
+                  <span>+91</span>
+                  <input
+                    id="phone"
+                    inputMode="numeric"
+                    autoComplete="tel-national"
+                    maxLength={10}
+                    placeholder="98765 43210"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                    onKeyDown={(e) => e.key === 'Enter' && send()}
+                    autoFocus
+                  />
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <h1>Enter the 6-digit code</h1>
+              <p className="lead">
+                We sent it by SMS to +91 {phone.slice(0, 5)} {phone.slice(5)}.{' '}
+                <button
+                  className="link-btn"
+                  onClick={() => {
+                    setStep('number')
+                    setCode('')
+                    setError('')
+                  }}
+                >
+                  Change number
+                </button>
+              </p>
               <div className="phone-field">
-                <span>+91</span>
                 <input
-                  id="phone"
+                  ref={codeInput}
+                  className="otp-input"
                   inputMode="numeric"
-                  autoComplete="tel-national"
-                  maxLength={10}
-                  placeholder="98765 43210"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                  onKeyDown={(e) => e.key === 'Enter' && send()}
-                  autoFocus
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  placeholder="••••••"
+                  aria-label="One-time code"
+                  value={code}
+                  onChange={(e) => {
+                    const v = e.target.value.replace(/\D/g, '').slice(0, 6)
+                    setCode(v)
+                    if (v.length === 6) verify(v)
+                  }}
                 />
               </div>
-            </div>
-          </>
-        ) : (
-          <>
-            <h1>Enter the 6-digit code</h1>
-            <p className="lead">
-              We sent it by SMS to +91 {phone.slice(0, 5)} {phone.slice(5)}.{' '}
-              <button
-                className="link-btn"
-                onClick={() => {
-                  setStep('number')
-                  setCode('')
-                  setError('')
-                }}
-              >
-                Change number
-              </button>
+              <div>
+                {wait > 0 ? (
+                  <p className="form-note">Didn't get it? You can resend in {wait} s.</p>
+                ) : (
+                  <button className="link-btn" onClick={send} disabled={busy}>
+                    Resend code
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+          {MODE === 'demo' && <p className="demo-note">Demo mode: any number works, and the code is 123456.</p>}
+          {error && (
+            <p className="error" role="alert">
+              {error}
             </p>
-            <div className="phone-field">
-              <input
-                ref={codeInput}
-                className="otp-input"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                placeholder="••••••"
-                aria-label="One-time code"
-                value={code}
-                onChange={(e) => {
-                  const v = e.target.value.replace(/\D/g, '').slice(0, 6)
-                  setCode(v)
-                  if (v.length === 6) verify(v)
-                }}
-              />
-            </div>
-            <div>
-              {wait > 0 ? (
-                <p className="form-note">Didn't get it? You can resend in {wait} s.</p>
-              ) : (
-                <button className="link-btn" onClick={send} disabled={busy}>
-                  Resend code
-                </button>
-              )}
-            </div>
-          </>
-        )}
-        {MODE === 'demo' && <p className="demo-note">Demo mode: any number works, and the code is 123456.</p>}
-        {error && (
-          <p className="error" role="alert">
-            {error}
+          )}
+        </div>
+        <div className="panel-foot">
+          {step === 'number' ? (
+            <button id="send-otp" className="btn btn-primary btn-block" onClick={send} disabled={busy || phone.length !== 10}>
+              {busy ? 'Sending…' : 'Send code'}
+            </button>
+          ) : (
+            <button className="btn btn-primary btn-block" onClick={() => verify()} disabled={busy || code.length !== 6}>
+              {busy ? 'Checking…' : 'Continue'}
+            </button>
+          )}
+          <p className="form-note" style={{ textAlign: 'center' }}>
+            No password needed. You stay signed in on this phone.
           </p>
-        )}
-      </div>
-      <div className="screen-foot">
-        {step === 'number' ? (
-          <button id="send-otp" className="btn btn-primary btn-block" onClick={send} disabled={busy || phone.length !== 10}>
-            {busy ? 'Sending…' : 'Send code'}
-          </button>
-        ) : (
-          <button className="btn btn-primary btn-block" onClick={() => verify()} disabled={busy || code.length !== 6}>
-            {busy ? 'Checking…' : 'Continue'}
-          </button>
-        )}
-        <p className="form-note" style={{ textAlign: 'center' }}>
-          No password needed. You stay signed in on this phone.
-        </p>
+        </div>
       </div>
     </div>
   )

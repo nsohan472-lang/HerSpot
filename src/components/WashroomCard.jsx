@@ -1,5 +1,5 @@
 import Icon from './Icons.jsx'
-import { KEY_CONDITIONS, OVERALL_LABEL, TYPE_LABEL, CONDITIONS } from '../lib/conditions.js'
+import { KEY_CONDITIONS, OVERALL_LABEL, TYPE_LABEL, TYPE_ICON, CONDITIONS } from '../lib/conditions.js'
 import { formatDistance, timeAgo, walkMinutes } from '../lib/geo.js'
 
 export const OVERALL_COLOR = {
@@ -11,14 +11,26 @@ export const OVERALL_COLOR = {
 
 const SHORT = { yes: 'yes', no: 'no', mixed: 'mixed', unknown: 'not checked' }
 
+export function TypeTile({ type, size = 48 }) {
+  return (
+    <div className={`type-tile type-${type}`} style={{ width: size, height: size }}>
+      <Icon name={TYPE_ICON[type]} size={Math.round(size * 0.46)} />
+    </div>
+  )
+}
+
 export default function WashroomCard({ w, status, dist, onClick, saved, safety }) {
   const keys = safety ? ['safe', 'light', 'lock'] : KEY_CONDITIONS
+  const overall = safety ? 'good' : status.overall
+  const when = safety ? status.conditions.safe.lastReported : status.lastReported
   return (
     <button className="card" onClick={onClick}>
       <div className="card-head">
-        <div>
+        <TypeTile type={w.type} />
+        <div className="card-main">
           <div className="card-title">
-            {saved && <Icon name="star" size={14} filled className="inline-star" />} {w.name}
+            {saved && <Icon name="star" size={15} filled className="inline-star" />}
+            {w.name}
           </div>
           <div className="card-meta">
             {TYPE_LABEL[w.type]}
@@ -27,27 +39,17 @@ export default function WashroomCard({ w, status, dist, onClick, saved, safety }
         </div>
         {dist != null && (
           <div className="card-dist">
-            {formatDistance(dist)}
-            <div className="card-meta" style={{ fontWeight: 400, textAlign: 'right' }}>
-              {walkMinutes(dist)} min walk
-            </div>
+            <b>{formatDistance(dist)}</b>
+            <span className="card-meta">{walkMinutes(dist)} min walk</span>
           </div>
         )}
       </div>
-      {safety ? (
-        <div className="overall">
-          <span className="dot" style={{ background: 'var(--yes)' }} />
-          <span>Women felt safe here</span>
-          <span className="card-meta">· {timeAgo(status.conditions.safe.lastReported)}</span>
-        </div>
-      ) : (
-        <div className="overall">
-          <span className="dot" style={{ background: OVERALL_COLOR[status.overall] }} />
-          <span>{OVERALL_LABEL[status.overall]}</span>
-          {status.lastReported && <span className="card-meta">· {timeAgo(status.lastReported)}</span>}
-        </div>
-      )}
-      {status.overall !== 'unknown' && (
+      <div className={`overall overall-${overall}`}>
+        <span className="dot" style={{ background: OVERALL_COLOR[overall] }} />
+        <span>{safety ? 'Women felt safe here' : OVERALL_LABEL[overall]}</span>
+        {when && <span className="when">· {timeAgo(when)}</span>}
+      </div>
+      {(safety || status.overall !== 'unknown') && (
         <div className="mini-conds">
           {keys.map((k) => {
             const v = status.conditions[k].value

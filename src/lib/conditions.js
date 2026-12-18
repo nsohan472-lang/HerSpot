@@ -9,6 +9,20 @@ export const CONDITIONS = [
   { key: 'free', label: 'Free to use', hi: 'मुफ़्त', help: '"No" means there is a small fee (pay and use).' },
 ]
 
+// Pastel tile behind each condition's icon (identity, not status).
+export const CONDITION_TILE = {
+  clean: 'var(--tile-lilac)',
+  water: 'var(--tile-sky)',
+  lock: 'var(--tile-butter)',
+  light: 'var(--tile-sun)',
+  padBin: 'var(--tile-pink)',
+  safe: 'var(--tile-mint)',
+  baby: 'var(--tile-peach)',
+  free: 'var(--tile-lime)',
+}
+
+export const TYPE_ICON = { public: 'pin', railway: 'train', partner: 'store' }
+
 export const FILTERS = ['clean', 'water', 'lock', 'padBin', 'baby', 'free']
 
 export const KEY_CONDITIONS = ['water', 'clean', 'lock']

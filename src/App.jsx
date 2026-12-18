@@ -4,6 +4,7 @@ import SignIn from './components/SignIn.jsx'
 import LocationAsk from './components/LocationAsk.jsx'
 import Home from './components/Home.jsx'
 import { onAuth, track } from './lib/backend.js'
+import Mascot from './components/Mascot.jsx'
 
 if (!localStorage.getItem('herspot-t0')) localStorage.setItem('herspot-t0', String(Date.now()))
 
@@ -22,7 +23,8 @@ export default function App() {
   if (user === undefined) {
     screen = (
       <div className="splash">
-        <div className="wordmark" style={{ fontSize: 28 }}>
+        <Mascot size={110} />
+        <div className="wordmark">
           Her<span>Spot</span>
         </div>
       </div>

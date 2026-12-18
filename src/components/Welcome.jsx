@@ -1,29 +1,44 @@
 import { useEffect, useState } from 'react'
 import Icon from './Icons.jsx'
+import Mascot, { Clouds } from './Mascot.jsx'
 import { track } from '../lib/backend.js'
+import { CONDITION_TILE } from '../lib/conditions.js'
 
 const SLIDES = [
   {
-    icon: 'pin',
+    mascot: { mood: 'happy', prop: 'pin' },
     title: 'Find a washroom you can trust',
     body: 'See washrooms near you, with what other women found there today: water, a working lock, light and cleanliness.',
   },
   {
-    icon: 'people',
+    mascot: { mood: 'look', prop: 'stars' },
     title: 'Status from women, right now',
-    body: 'Every detail shows when it was last checked and how many women agree. Recent reports count more than old ones.',
+    body: 'Every detail shows when it was last checked and how many women agree. Recent reports count more.',
     sample: true,
   },
   {
-    icon: 'shield',
+    mascot: { mood: 'calm', prop: 'shield' },
     title: 'Private by design',
     promise: [
       'Your location is used only while HerSpot is open. It never leaves your phone.',
-      'Your reports are anonymous. Other women never see your name or number.',
+      'Your reports are anonymous. No one sees your name or number.',
       'Your number is never sold or used for marketing.',
     ],
   },
 ]
+
+function SampleTile({ icon, label, value, cls, meta }) {
+  return (
+    <div className="tile" style={{ minHeight: 0 }}>
+      <div className="tile-icon" style={{ background: CONDITION_TILE[icon] }}>
+        <Icon name={icon} />
+      </div>
+      <div className="tile-label">{label}</div>
+      <span className={`cond-value ${cls}`}>{value}</span>
+      <div className="cond-meta">{meta}</div>
+    </div>
+  )
+}
 
 export default function Welcome({ onDone }) {
   const [i, setI] = useState(0)
@@ -41,74 +56,64 @@ export default function Welcome({ onDone }) {
 
   return (
     <div className="screen">
-      <div className="screen-top">
-        <div className="wordmark">
-          Her<span>Spot</span>
-        </div>
-        {!last && (
-          <button className="btn btn-ghost" onClick={skip}>
-            Skip
-          </button>
-        )}
-      </div>
-      <div className="screen-body" key={i} style={{ animation: 'fade 0.3s ease' }}>
-        <div className="hero-icon">
-          <Icon name={s.icon} size={34} />
-        </div>
-        <h1>{s.title}</h1>
-        {s.body && <p className="lead">{s.body}</p>}
-        {s.sample && (
-          <div className="sample-card" aria-label="Example status">
-            <div className="cond">
-              <div className="cond-icon v-yes">
-                <Icon name="water" />
-              </div>
-              <div className="cond-name">Water</div>
-              <div className="cond-right">
-                <span className="cond-value v-yes">Yes</span>
-                <div className="cond-meta">12 min ago · 3 women agree</div>
-              </div>
-            </div>
-            <div className="cond">
-              <div className="cond-icon v-mixed">
-                <Icon name="lock" />
-              </div>
-              <div className="cond-name">Lock works</div>
-              <div className="cond-right">
-                <span className="cond-value v-mixed">Mixed reports</span>
-                <div className="cond-meta">40 min ago · 2 women</div>
-              </div>
-            </div>
+      <div className={`hero ${s.promise || s.sample ? 'short' : ''}`}>
+        <div className="hero-top">
+          <div className="wordmark">
+            Her<span>Spot</span>
           </div>
-        )}
-        {s.promise && (
-          <ul className="promise">
-            {s.promise.map((p) => (
-              <li key={p}>
-                <Icon name="check" />
-                <span>{p}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <div className="screen-foot">
-        <div className="dots" aria-hidden="true">
-          {SLIDES.map((_, j) => (
-            <i key={j} className={j === i ? 'on' : ''} />
-          ))}
+          {!last && (
+            <button className="btn btn-ghost" onClick={skip}>
+              Skip
+            </button>
+          )}
         </div>
-        <button
-          className="btn btn-primary btn-block"
-          onClick={() => {
-            if (last) {
-              track('welcome_done')
-              onDone()
-            } else setI(i + 1)
-          }}
-        >
-          {last ? 'Get started' : 'Next'}
-        </button>
+        <span className="sparkle" style={{ top: '30%', left: '18%' }}>✦</span>
+        <span className="sparkle" style={{ top: '22%', right: '22%', fontSize: 10 }}>✦</span>
+        <span className="sparkle" style={{ top: '55%', right: '14%' }}>✦</span>
+        <Mascot key={i} size={s.promise || s.sample ? 132 : 168} {...s.mascot} />
+        <Clouds />
+      </div>
+      <div className="panel">
+        <div className="panel-body" key={i} style={{ animation: 'fade 0.35s ease' }}>
+          <h1>{s.title}</h1>
+          {s.body && <p className="lead">{s.body}</p>}
+          {s.sample && (
+            <div className="sample-tiles" aria-label="Example status">
+              <SampleTile icon="water" label="Water" value="Yes" cls="v-yes" meta="12 min ago · 3 women agree" />
+              <SampleTile icon="lock" label="Lock works" value="Mixed reports" cls="v-mixed" meta="40 min ago" />
+            </div>
+          )}
+          {s.promise && (
+            <ul className="promise">
+              {s.promise.map((p) => (
+                <li key={p}>
+                  <span className="check-bubble">
+                    <Icon name="check" size={16} />
+                  </span>
+                  <span>{p}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="panel-foot">
+          <div className="dots" aria-hidden="true">
+            {SLIDES.map((_, j) => (
+              <i key={j} className={j === i ? 'on' : ''} />
+            ))}
+          </div>
+          <button
+            className="btn btn-primary btn-block"
+            onClick={() => {
+              if (last) {
+                track('welcome_done')
+                onDone()
+              } else setI(i + 1)
+            }}
+          >
+            {last ? 'Get started' : 'Next'}
+          </button>
+        </div>
       </div>
     </div>
   )

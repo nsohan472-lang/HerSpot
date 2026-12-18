@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Sheet from './Sheet.jsx'
 import Icon from './Icons.jsx'
-import { CONDITIONS, VALUE_LABEL } from '../lib/conditions.js'
+import { CONDITIONS, CONDITION_TILE, VALUE_LABEL } from '../lib/conditions.js'
+import Mascot from './Mascot.jsx'
 import { washroomStatus } from '../lib/status.js'
 import { track } from '../lib/backend.js'
 
@@ -58,9 +59,7 @@ export default function ReportSheet({ w, reports, uid, initial, onSubmit, onClos
     return (
       <Sheet title="Thank you" onClose={() => onClose(true)} label="Report saved">
         <div className="thanks">
-          <div className="hero-icon">
-            <Icon name="check" size={34} />
-          </div>
+          <Mascot size={120} mood="happy" prop="stars" />
           <p className="lead">Your report is live. The next woman who looks here will see it straight away.</p>
           <div className="changes">
             {done.map((d) => (
@@ -85,7 +84,8 @@ export default function ReportSheet({ w, reports, uid, initial, onSubmit, onClos
   return (
     <Sheet title={initial ? 'Still true?' : 'How was it?'} sub={w.name} onClose={() => onClose(false)} label="Report this washroom">
       {tip && !initial && (
-        <div className="tip" style={{ marginTop: 12 }}>
+        <div className="tip" style={{ marginTop: 14 }}>
+          <Mascot size={48} mood="happy" />
           <span>Tap only what you noticed and skip the rest. It takes a few seconds and helps the next woman.</span>
           <button
             onClick={() => {
@@ -98,10 +98,10 @@ export default function ReportSheet({ w, reports, uid, initial, onSubmit, onClos
         </div>
       )}
       {initial && <p className="form-note" style={{ margin: '12px 0' }}>These are the current answers. Change anything that's different, then confirm.</p>}
-      <div className="cond-list" style={{ marginTop: 12 }}>
+      <div className="report-list" style={{ marginTop: 12 }}>
         {CONDITIONS.map((c) => (
           <div key={c.key} className="report-row">
-            <div className="cond-icon v-unknown">
+            <div className="tile-icon" style={{ background: CONDITION_TILE[c.key] }}>
               <Icon name={c.key} />
             </div>
             <div className="cond-name">{c.label}</div>

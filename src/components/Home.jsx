@@ -7,7 +7,7 @@ import ReportSheet from './ReportSheet.jsx'
 import SettingsSheet from './SettingsSheet.jsx'
 import { CITIES, PLACES } from '../data/places.js'
 import { WASHROOMS, WASHROOM_BY_ID, seedReports } from '../data/seed.js'
-import { CONDITIONS, FILTERS, OVERALL_LABEL } from '../lib/conditions.js'
+import { CONDITIONS, CONDITION_TILE, FILTERS, OVERALL_LABEL } from '../lib/conditions.js'
 import { washroomStatus } from '../lib/status.js'
 import { distanceM, formatDistance } from '../lib/geo.js'
 import { addReport, deleteMyData, signOutUser, subscribeReports, track } from '../lib/backend.js'
@@ -331,7 +331,10 @@ export default function Home({ uid, useLocation }) {
           <div className="chips" aria-label="Areas">
             {suggestions.map((p) => (
               <button key={p[1]} className="chip" onClick={() => pickArea(p)}>
-                <Icon name="pin" size={14} /> {p[1]}
+                <span className="chip-tile" style={{ background: 'var(--tile-lilac)' }}>
+                  <Icon name="pin" size={15} />
+                </span>
+                {p[1]}
               </button>
             ))}
           </div>
@@ -348,12 +351,18 @@ export default function Home({ uid, useLocation }) {
         <div className="chips" aria-label="Filters">
           {savedSet.size > 0 && (
             <button className={`chip ${savedOnly ? 'on' : ''}`} aria-pressed={savedOnly} onClick={() => setSavedOnly(!savedOnly)}>
-              <Icon name="star" size={14} filled={savedOnly} /> Saved
+              <span className="chip-tile" style={{ background: 'var(--tile-sun)' }}>
+                <Icon name="star" size={15} filled={savedOnly} />
+              </span>
+              Saved
             </button>
           )}
           {FILTERS.map((k) => (
             <button key={k} className={`chip ${filters.has(k) ? 'on' : ''}`} aria-pressed={filters.has(k)} onClick={() => toggleFilter(k)}>
-              <Icon name={k} size={14} /> {label(k)}
+              <span className="chip-tile" style={{ background: CONDITION_TILE[k] }}>
+                <Icon name={k} size={15} />
+              </span>
+              {label(k)}
             </button>
           ))}
         </div>

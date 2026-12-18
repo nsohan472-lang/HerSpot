@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import Sheet from './Sheet.jsx'
 import Icon from './Icons.jsx'
-import { CONDITIONS, TYPE_LABEL, VALUE_LABEL, VALUE_LABEL_HI, OVERALL_LABEL } from '../lib/conditions.js'
+import { CONDITIONS, CONDITION_TILE, TYPE_LABEL, VALUE_LABEL, VALUE_LABEL_HI, OVERALL_LABEL } from '../lib/conditions.js'
 import { directionsUrl, formatDistance, timeAgo, timeAgoHi, walkMinutes } from '../lib/geo.js'
 import { canReport } from '../lib/status.js'
 import { canSpeak, speak, stopSpeaking } from '../lib/voice.js'
-import { OVERALL_COLOR } from './WashroomCard.jsx'
+import { OVERALL_COLOR, TypeTile } from './WashroomCard.jsx'
+import Mascot from './Mascot.jsx'
 import { track } from '../lib/backend.js'
 
 const TIP_KEY = 'herspot-tip-status'
@@ -58,6 +59,7 @@ export default function DetailSheet({ w, status, dist, reports, uid, saved, lang
   return (
     <Sheet
       title={w.name}
+      icon={<TypeTile type={w.type} size={52} />}
       onClose={close}
       sub={
         <>
@@ -71,10 +73,10 @@ export default function DetailSheet({ w, status, dist, reports, uid, saved, lang
         </>
       }
     >
-      <div className="overall" style={{ marginTop: 12 }}>
+      <div className={`overall overall-${status.overall}`} style={{ marginTop: 14 }}>
         <span className="dot" style={{ background: OVERALL_COLOR[status.overall] }} />
-        <span style={{ color: 'var(--ink)', fontWeight: 500 }}>{OVERALL_LABEL[status.overall]}</span>
-        {status.lastReported && <span className="card-meta">· last checked {timeAgo(status.lastReported)}</span>}
+        <span>{OVERALL_LABEL[status.overall]}</span>
+        {status.lastReported && <span className="when">· last checked {timeAgo(status.lastReported)}</span>}
       </div>
 
       <div className="actions">
@@ -107,9 +109,10 @@ export default function DetailSheet({ w, status, dist, reports, uid, saved, lang
 
       {tip && (
         <div className="tip">
+          <Mascot size={52} mood="look" />
           <span>
-            Each line shows what women found and when. <b>Green</b> is yes, <b>rose</b> is no, <b>amber</b> means reports disagree,
-            and <b>grey</b> means no one has checked yet. Tap a line to see what it means.
+            Each tile shows what women found and when. <b>Green</b> is yes, <b>coral</b> is no, <b>yellow</b> means reports disagree,
+            and <b>grey</b> means no one has checked yet. Tap a tile to see what it means.
           </span>
           <button
             onClick={() => {
@@ -122,22 +125,29 @@ export default function DetailSheet({ w, status, dist, reports, uid, saved, lang
         </div>
       )}
 
-      <div className="cond-list">
+      <div className="cond-grid">
         {CONDITIONS.map((c) => {
           const s = status.conditions[c.key]
+          const isOpen = open === c.key
           return (
-            <button key={c.key} className="cond" onClick={() => setOpen(open === c.key ? null : c.key)} aria-expanded={open === c.key}>
-              <div className={`cond-icon v-${s.value}`}>
+            <button
+              key={c.key}
+              className={`tile ${isOpen ? 'open' : ''}`}
+              onClick={() => setOpen(isOpen ? null : c.key)}
+              aria-expanded={isOpen}
+            >
+              <div className="tile-icon" style={{ background: CONDITION_TILE[c.key] }}>
                 <Icon name={c.key} />
               </div>
-              <div className="cond-name">
-                {c.label}
-                {open === c.key && <small>{c.help}</small>}
-              </div>
-              <div className="cond-right">
-                <span className={`cond-value v-${s.value}`}>{VALUE_LABEL[s.value]}</span>
-                <div className="cond-meta">{meta(s)}</div>
-              </div>
+              <div className="tile-label">{c.label}</div>
+              {isOpen ? (
+                <div className="tile-help">{c.help}</div>
+              ) : (
+                <>
+                  <span className={`cond-value v-${s.value}`}>{VALUE_LABEL[s.value]}</span>
+                  <div className="cond-meta">{meta(s)}</div>
+                </>
+              )}
             </button>
           )
         })}
