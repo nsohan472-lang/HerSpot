@@ -40,7 +40,7 @@ function SampleTile({ icon, label, value, cls, meta }) {
   )
 }
 
-export default function Welcome({ onDone, startAt = 0 }) {
+export default function Welcome({ onDone, startAt = 0, tour = false }) {
   const [i, setI] = useState(() => Math.min(Math.max(0, startAt), SLIDES.length - 1))
   const s = SLIDES[i]
   const last = i === SLIDES.length - 1
@@ -118,7 +118,7 @@ export default function Welcome({ onDone, startAt = 0 }) {
                 } else setI(i + 1)
               }}
             >
-              {last ? 'Get started' : 'Next'}
+              {last ? (tour ? 'Back to HerSpot' : 'Get started') : 'Next'}
             </button>
           </div>
         </div>

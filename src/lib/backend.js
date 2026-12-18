@@ -70,6 +70,13 @@ export async function sendOtp(phone10, buttonId) {
   }
 }
 
+// A short-lived proof that she's signed in, for the read-aloud voice service.
+export async function getIdToken() {
+  if (MODE === 'demo') return null
+  const { authInstance } = await firebase()
+  return authInstance.currentUser ? authInstance.currentUser.getIdToken() : null
+}
+
 export async function signOutUser() {
   if (MODE === 'demo') {
     localStorage.removeItem(DEMO_USER)

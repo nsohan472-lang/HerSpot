@@ -14,6 +14,7 @@ export default function App() {
   const [welcomed, setWelcomed] = useState(() => !!localStorage.getItem('herspot-welcomed'))
   const [loc, setLoc] = useState(() => localStorage.getItem('herspot-loc'))
   const [, rerender] = useState(0)
+  const [tour, setTour] = useState(false) // the welcome pages, reopened after sign-in
   // Set by the sign-in screen just before the code is confirmed: greet her once per sign-in.
   const showGreet = user && sessionStorage.getItem('herspot-greet') === '1'
 
@@ -69,10 +70,19 @@ export default function App() {
       localStorage.setItem('herspot-loc', v)
       setLoc(v)
     }
-    screen = <LocationAsk onAllow={() => choose('allow')} onSkip={() => choose('area')} />
+    screen = <LocationAsk onAllow={() => choose('allow')} onSkip={() => choose('area')} onBack={() => setTour(true)} />
   } else {
-    screen = <Home uid={user.uid} phone={user.phone} useLocation={loc === 'allow'} />
+    screen = <Home uid={user.uid} phone={user.phone} useLocation={loc === 'allow'} onTour={() => setTour(true)} />
   }
 
-  return <div className="app">{screen}</div>
+  return (
+    <div className="app">
+      {screen}
+      {user && tour && (
+        <div className="tour-layer">
+          <Welcome tour startAt={0} onDone={() => setTour(false)} />
+        </div>
+      )}
+    </div>
+  )
 }

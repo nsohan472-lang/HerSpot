@@ -48,7 +48,7 @@ function rank(items, statuses, fbs, { filters, saved, safest, query, origin, sav
   return { matches, all: withDist }
 }
 
-export default function Home({ uid, phone, useLocation }) {
+export default function Home({ uid, phone, useLocation, onTour }) {
   const [now, setNow] = useState(() => Date.now())
   const [live, setLive] = useState({})
   const [city, setCity] = useState(() => localStorage.getItem('herspot-city') || 'Mumbai')
@@ -199,7 +199,26 @@ export default function Home({ uid, phone, useLocation }) {
     : []
   const suggestions = q && !/^\d+$/.test(q) ? PLACES.filter((p) => p[0] === city && p[1].toLowerCase().includes(q)).slice(0, 5) : []
   const unknownPin = /^\d{6}$/.test(q) && !PINCODES[q]
-  const savedElsewhere = [...savedSet].filter((id) => washroomById(id) && washroomById(id).city !== city).length
+  const savedByCity = {}
+  for (const id of savedSet) {
+    const c = washroomById(id)?.city
+    if (c && c !== city) savedByCity[c] = (savedByCity[c] || 0) + 1
+  }
+  const savedElsewhere = Object.values(savedByCity).reduce((a, b) => a + b, 0)
+  const cityLinks = Object.entries(savedByCity).map(([c, n], i) => (
+    <span key={c}>
+      {i > 0 && ', '}
+      <button
+        className="link-btn city-link"
+        onClick={() => {
+          chooseCity(c)
+          track('saved_city_jump')
+        }}
+      >
+        {c} ({n})
+      </button>
+    </span>
+  ))
 
   useEffect(() => {
     if (firstSeen.current || !cityItems.length) return
@@ -564,11 +583,17 @@ export default function Home({ uid, phone, useLocation }) {
             <div className={`peek ${savedOnly ? 'saved-peek' : ''}`}>
               {filtering && !matches.length ? (
                 <div className="empty">
-                  {savedOnly
-                    ? savedElsewhere
-                      ? `Your saved washrooms are in another city. Switch city to see them.`
-                      : 'No saved washrooms yet. Open one and tap the star.'
-                    : `No washroom near ${origin.label} is confirmed for that yet.`}{' '}
+                  {savedOnly ? (
+                    savedElsewhere ? (
+                      <>
+                        You have no saved washrooms in {city}. Your saved ones are in {cityLinks}. Tap a city to go there.
+                      </>
+                    ) : (
+                      'No saved washrooms yet. Open one and tap the star.'
+                    )
+                  ) : (
+                    `No washroom near ${origin.label} is confirmed for that yet.`
+                  )}{' '}
                   {!savedOnly && (
                     <button className="link-btn" onClick={() => setView('list')}>
                       See the closest ones
@@ -579,7 +604,7 @@ export default function Home({ uid, phone, useLocation }) {
                 <>
                   <div className="section-note" style={{ marginBottom: 6 }}>
                     <Icon name="star" size={13} filled /> Saved in {city} · {matches.length}
-                    {savedElsewhere > 0 && ` (+${savedElsewhere} in other cities)`}
+                    {savedElsewhere > 0 && <> · also in {cityLinks}</>}
                   </div>
                   <ChipRail axis="y" className="saved-rail" label="Saved washrooms" speed={12}>
                     {matches.map(({ w, d }) => (
@@ -753,6 +778,11 @@ export default function Home({ uid, phone, useLocation }) {
           myReportCount={myReportCount}
           phone={phone}
           onClose={() => setSheet(null)}
+          onTour={() => {
+            setSheet(null)
+            track('tour_open')
+            onTour?.()
+          }}
           onMyReports={() => {
             setSheet(null)
             setPage('mine')

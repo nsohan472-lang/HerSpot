@@ -1,11 +1,17 @@
 import Mascot, { Clouds } from './Mascot.jsx'
+import Icon from './Icons.jsx'
 
-export default function LocationAsk({ onAllow, onSkip }) {
+export default function LocationAsk({ onAllow, onSkip, onBack }) {
   return (
     <div className="screen">
       <div className="hero">
         <div className="hero-top">
-          <div className="wordmark">
+          {onBack && (
+            <button className="icon-btn hero-back" aria-label="Back to welcome" onClick={onBack}>
+              <Icon name="back" />
+            </button>
+          )}
+          <div className="wordmark" style={{ marginRight: 'auto', marginLeft: onBack ? 8 : 0 }}>
             Her<span>Spot</span>
           </div>
         </div>

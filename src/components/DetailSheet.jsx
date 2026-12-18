@@ -4,7 +4,7 @@ import Icon from './Icons.jsx'
 import { CONDITIONS, CONDITION_TILE, TYPE_LABEL, VALUE_LABEL, VALUE_LABEL_HI, OVERALL_LABEL } from '../lib/conditions.js'
 import { directionsUrl, formatDistance, timeAgo, timeAgoHi, walkMinutes } from '../lib/geo.js'
 import { canReport } from '../lib/status.js'
-import { canSpeak, speak, stopSpeaking } from '../lib/voice.js'
+import { canReadAloud, speak, stopSpeaking } from '../lib/voice.js'
 import { FeeBadge, OVERALL_COLOR, TypeTile } from './WashroomCard.jsx'
 import Mascot from './Mascot.jsx'
 import { track } from '../lib/backend.js'
@@ -85,7 +85,7 @@ export default function DetailSheet({ w, status, summary, dist, reports, uid, sa
         <a className="btn btn-primary" href={directionsUrl(w)} target="_blank" rel="noreferrer" onClick={onDirections}>
           <Icon name="route" /> Directions
         </a>
-        {canSpeak && (
+        {canReadAloud && (
           <button
             className={`icon-btn ${speaking ? 'mic-on' : ''}`}
             aria-label={speaking ? 'Stop reading' : 'Read status aloud'}
@@ -96,9 +96,8 @@ export default function DetailSheet({ w, status, summary, dist, reports, uid, sa
                 return
               }
               track('read_aloud', { lang })
-              speak(readAloudText(w, status, dist, lang), lang)
               setSpeaking(true)
-              setTimeout(() => setSpeaking(false), 15000)
+              speak(readAloudText(w, status, dist, lang), lang, { onEnd: () => setSpeaking(false) })
             }}
           >
             <Icon name="speaker" />
