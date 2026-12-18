@@ -23,7 +23,7 @@ const WORDS = {
   light: ['light', 'roshni', 'batti', 'रोशनी', 'बत्ती', 'लाइट'],
   padBin: ['pad', 'dustbin', 'bin', 'पैड'],
   safe: ['safe', 'surakshit', 'सुरक्षित', 'सेफ'],
-  baby: ['baby', 'bachcha', 'bacche', 'diaper', 'nappy', 'बच्चा', 'बच्चे', 'बेबी'],
+  baby: ['baby', 'bachcha', 'bacche', 'diaper', 'nappy', 'feeding', 'care room', 'mother', 'फीडिंग', 'बच्चा', 'बच्चे', 'बेबी'],
   free: ['free', 'muft', 'मुफ्त', 'मुफ़्त', 'फ्री'],
 }
 

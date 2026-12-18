@@ -41,7 +41,7 @@ export function onAuth(cb) {
   }
   let unsub = () => {}
   firebase().then(({ auth, authInstance }) => {
-    unsub = auth.onAuthStateChanged(authInstance, (u) => cb(u ? { uid: u.uid } : null))
+    unsub = auth.onAuthStateChanged(authInstance, (u) => cb(u ? { uid: u.uid, phone: u.phoneNumber } : null))
   })
   return () => unsub()
 }
@@ -53,7 +53,7 @@ export async function sendOtp(phone10, buttonId) {
     return {
       confirm: async (code) => {
         if (code !== '123456') throw new Error('That code is not right. In demo mode the code is 123456.')
-        localStorage.setItem(DEMO_USER, JSON.stringify({ uid: `demo-${phone10.slice(-4)}` }))
+        localStorage.setItem(DEMO_USER, JSON.stringify({ uid: `demo-${phone10.slice(-4)}`, phone: phone }))
         emitDemoAuth()
       },
     }

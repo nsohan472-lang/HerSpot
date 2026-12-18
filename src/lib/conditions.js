@@ -5,7 +5,7 @@ export const CONDITIONS = [
   { key: 'light', label: 'Light', hi: 'रोशनी', help: 'There was enough light inside.' },
   { key: 'padBin', label: 'Pad bin', hi: 'पैड डस्टबिन', help: 'A covered bin for sanitary pads.' },
   { key: 'safe', label: 'Felt safe', hi: 'सुरक्षा', help: 'She felt safe going in and coming out.' },
-  { key: 'baby', label: 'Baby changing', hi: 'बेबी चेंजिंग', help: "A clean place to change a baby's nappy." },
+  { key: 'baby', label: 'Baby care room', hi: 'बेबी केयर रूम', help: 'A clean room or space to feed or change a baby.' },
   { key: 'free', label: 'Free to use', hi: 'मुफ़्त', help: '"No" means there is a small fee (pay and use).' },
 ]
 

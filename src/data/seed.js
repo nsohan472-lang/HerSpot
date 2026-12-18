@@ -66,16 +66,44 @@ function buildWashrooms() {
 export const WASHROOMS = buildWashrooms()
 export const WASHROOM_BY_ID = Object.fromEntries(WASHROOMS.map((w) => [w.id, w]))
 
-// Sample past reports, timed relative to when the app opens so the status looks live.
+// Short notes a woman might leave, picked to match what the report says.
+const NOTES = {
+  'water:-1': ['No water in the tap. Carry a bottle.', 'Flush not working today.'],
+  'lock:-1': ['Latch is broken. Ask a friend to wait outside.', 'Door does not lock properly.'],
+  'clean:-1': ['Floor was wet and dirty.', 'Needs cleaning, avoid if you can.'],
+  'safe:-1': ['Men standing near the entrance in the evening.'],
+  'light:-1': ['Bulb not working inside.'],
+  'free:-1': ['₹5 pay and use.', '₹10 charge, attendant keeps it clean.'],
+  'clean:1': ['Cleaned recently, floor was dry.', 'Very clean, attendant on duty.', 'Clean and smelled fine.'],
+  'water:1': ['Running water and a mug.', 'Water and soap available.'],
+  'safe:1': ['Lady attendant at the entrance.', 'Felt safe, lots of women around.'],
+  'padBin:1': ['Covered pad bin inside each stall.'],
+  'baby:1': ['Separate baby care room with a changing table.', 'Baby care room near the entrance, clean.'],
+  'lock:1': ['Lock works fine.'],
+}
+const NOTE_ORDER = ['water:-1', 'lock:-1', 'safe:-1', 'clean:-1', 'light:-1', 'free:-1', 'baby:1', 'safe:1', 'clean:1', 'padBin:1', 'water:1', 'lock:1']
+
+function noteFor(c, r) {
+  for (const k of NOTE_ORDER) {
+    const [key, v] = k.split(':')
+    if (c[key] === Number(v)) {
+      const pool = NOTES[k]
+      return pool[Math.floor(r() * pool.length)]
+    }
+  }
+  return null
+}
+
+// Sample past reports (synthetic), timed relative to when the app opens so the status looks live.
 export function seedReports(now = Date.now()) {
   const byId = {}
   for (const w of WASHROOMS) {
     const r = rng(hash(w.id + ':reports'))
     const quality = r()
-    const unchecked = r() < 0.15
-    const count = unchecked ? 0 : 1 + Math.floor(r() * 5)
+    const unchecked = r() < 0.05
+    const count = unchecked ? 0 : 4 + Math.floor(r() * 9)
     const free = w.type === 'partner' ? true : w.type === 'railway' ? r() < 0.6 : r() < 0.3
-    const baby = w.type === 'partner' ? r() < 0.45 : r() < 0.08
+    const baby = w.type === 'partner' ? r() < 0.45 : w.type === 'railway' ? r() < 0.25 : r() < 0.08
     const p = {
       clean: 0.35 + 0.62 * quality,
       water: 0.5 + 0.48 * quality,
@@ -86,14 +114,17 @@ export function seedReports(now = Date.now()) {
     }
     const reports = []
     for (let i = 0; i < count; i++) {
-      const age = Math.pow(r(), 2) * 30 * HOUR + 4 * 60e3
+      // The newest report is within the last ~8 hours; the rest spread over the past week.
+      const age = i === 0 ? Math.pow(r(), 2) * 8 * HOUR + 5 * 60e3 : Math.pow(r(), 1.4) * 7 * 24 * HOUR + 20 * 60e3
       const c = {}
       for (const [key, prob] of Object.entries(p)) {
-        if (r() < 0.7) c[key] = r() < prob ? 1 : -1
+        if (r() < 0.72) c[key] = r() < prob ? 1 : -1
       }
       if (r() < 0.5) c.free = free ? 1 : -1
       if (r() < (baby ? 0.6 : 0.2)) c.baby = baby ? 1 : -1
-      reports.push({ id: `seed-${w.id}-${i}`, uid: `seed-${i}`, t: now - age, c, seed: true })
+      const report = { id: `seed-${w.id}-${i}`, uid: `seed-${w.id}-${i}`, t: now - age, c, seed: true }
+      if (r() < 0.45) report.n = noteFor(c, r)
+      reports.push(report)
     }
     byId[w.id] = reports
   }

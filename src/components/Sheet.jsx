@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import Icon from './Icons.jsx'
 
-export default function Sheet({ title, sub, onClose, children, label, icon }) {
+export default function Sheet({ title, sub, onClose, onBack, backLabel = 'Back', children, label, icon }) {
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
@@ -15,6 +15,11 @@ export default function Sheet({ title, sub, onClose, children, label, icon }) {
         <div className="grabber" />
         <div className="sheet-head">
           <div className="sheet-head-main">
+            {onBack && (
+              <button className="icon-btn back-btn" onClick={onBack} aria-label={backLabel}>
+                <Icon name="back" />
+              </button>
+            )}
             {icon}
             <div>
               <h2>{title}</h2>

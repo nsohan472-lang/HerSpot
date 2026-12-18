@@ -19,7 +19,7 @@ export function TypeTile({ type, size = 48 }) {
   )
 }
 
-export default function WashroomCard({ w, status, dist, onClick, saved, safety }) {
+export default function WashroomCard({ w, status, summary, dist, onClick, saved, safety }) {
   const keys = safety ? ['safe', 'light', 'lock'] : KEY_CONDITIONS
   const overall = safety ? 'good' : status.overall
   const when = safety ? status.conditions.safe.lastReported : status.lastReported
@@ -36,6 +36,11 @@ export default function WashroomCard({ w, status, dist, onClick, saved, safety }
             {TYPE_LABEL[w.type]}
             {w.type === 'partner' && ' · free, no purchase needed'}
           </div>
+          {summary?.weekCount > 0 && (
+            <div className="card-meta card-trust">
+              <Icon name="people" size={14} /> {summary.weekCount} report{summary.weekCount === 1 ? '' : 's'} this week
+            </div>
+          )}
         </div>
         {dist != null && (
           <div className="card-dist">

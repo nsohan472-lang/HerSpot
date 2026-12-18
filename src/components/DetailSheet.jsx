@@ -44,7 +44,7 @@ function readAloudText(w, status, dist, lang) {
   return parts.join(' ')
 }
 
-export default function DetailSheet({ w, status, dist, reports, uid, saved, lang, onToggleSave, onReport, onStillTrue, onClose, onDirections }) {
+export default function DetailSheet({ w, status, summary, dist, reports, uid, saved, lang, onToggleSave, onReport, onStillTrue, onClose, onDirections }) {
   const [open, setOpen] = useState(null)
   const [tip, setTip] = useState(() => !localStorage.getItem(TIP_KEY))
   const [speaking, setSpeaking] = useState(false)
@@ -152,6 +152,50 @@ export default function DetailSheet({ w, status, dist, reports, uid, saved, lang
           )
         })}
       </div>
+
+      {summary && summary.recent.length > 0 && (
+        <section className="recent" aria-label="Recent reports">
+          <div className="recent-head">
+            <h3>Recent reports</h3>
+            <span>
+              {summary.weekCount} this week · {summary.weekWomen} {summary.weekWomen === 1 ? 'woman' : 'women'}
+            </span>
+          </div>
+          <div className="recent-list">
+            {summary.recent.map((r) => {
+              const mine = r.uid === uid
+              return (
+                <div className="rr" key={r.id || `${r.uid}-${r.t}`}>
+                  <div className={`rr-avatar ${mine ? 'you' : ''}`}>
+                    <Icon name="user" size={18} />
+                  </div>
+                  <div className="rr-body">
+                    <div className="rr-head">
+                      <b>{mine ? 'You' : 'A woman'}</b>
+                      <span>· {timeAgo(r.t)}</span>
+                      {!r.seed && (
+                        <span className="rr-verified">
+                          <Icon name="check" size={12} /> Verified number
+                        </span>
+                      )}
+                    </div>
+                    <div className="rr-chips">
+                      {CONDITIONS.filter((c) => r.c?.[c.key] === 1 || r.c?.[c.key] === -1).map((c) => (
+                        <span key={c.key} className={`mini v-${r.c[c.key] === 1 ? 'yes' : 'no'}`}>
+                          <Icon name={c.key} size={13} />
+                          {c.label}: {r.c[c.key] === 1 ? 'yes' : 'no'}
+                        </span>
+                      ))}
+                    </div>
+                    {r.n && <p className="rr-note">“{r.n}”</p>}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+          <p className="recent-foot">Names and numbers are never shown. Prototype: older reports are sample data.</p>
+        </section>
+      )}
 
       <div className="sheet-foot">
         {allowed.ok ? (

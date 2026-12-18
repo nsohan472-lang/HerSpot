@@ -5,10 +5,11 @@ import WashroomCard, { OVERALL_COLOR } from './WashroomCard.jsx'
 import DetailSheet from './DetailSheet.jsx'
 import ReportSheet from './ReportSheet.jsx'
 import SettingsSheet from './SettingsSheet.jsx'
+import ChipRail from './ChipRail.jsx'
 import { CITIES, PLACES } from '../data/places.js'
 import { WASHROOMS, WASHROOM_BY_ID, seedReports } from '../data/seed.js'
 import { CONDITIONS, CONDITION_TILE, FILTERS, OVERALL_LABEL } from '../lib/conditions.js'
-import { washroomStatus } from '../lib/status.js'
+import { reportSummary, washroomStatus } from '../lib/status.js'
 import { distanceM, formatDistance } from '../lib/geo.js'
 import { addReport, deleteMyData, signOutUser, subscribeReports, track } from '../lib/backend.js'
 import { canListen, conditionLabel, listen, parseQuery, speak } from '../lib/voice.js'
@@ -40,7 +41,7 @@ function rank(items, statuses, { filters, saved, safest, query, origin, savedSet
   return { matches, all: withDist }
 }
 
-export default function Home({ uid, useLocation }) {
+export default function Home({ uid, phone, useLocation }) {
   const [now, setNow] = useState(() => Date.now())
   const seed = useMemo(() => seedReports(), [])
   const [live, setLive] = useState({})
@@ -63,6 +64,7 @@ export default function Home({ uid, useLocation }) {
   const [lang, setLang] = useState(() => localStorage.getItem('herspot-lang') || 'en')
   const [listening, setListening] = useState(false)
   const [heard, setHeard] = useState('')
+  const [safeTip, setSafeTip] = useState(false)
   const firstFix = useRef(true)
   const firstSeen = useRef(false)
 
@@ -72,6 +74,11 @@ export default function Home({ uid, useLocation }) {
     return () => clearInterval(id)
   }, [])
   useEffect(() => {
+    if (!safeTip) return
+    const id = setTimeout(() => setSafeTip(false), 4500)
+    return () => clearTimeout(id)
+  }, [safeTip])
+  useEffect(() => {
     if (!toast) return
     const id = setTimeout(() => setToast(''), 3500)
     return () => clearTimeout(id)
@@ -80,6 +87,10 @@ export default function Home({ uid, useLocation }) {
   const reportsFor = useCallback((id) => [...(seed[id] || []), ...(live[id] || [])], [seed, live])
   const statuses = useMemo(
     () => Object.fromEntries(WASHROOMS.map((w) => [w.id, washroomStatus(reportsFor(w.id), now)])),
+    [reportsFor, now],
+  )
+  const summaries = useMemo(
+    () => Object.fromEntries(WASHROOMS.map((w) => [w.id, reportSummary(reportsFor(w.id), now)])),
     [reportsFor, now],
   )
 
@@ -160,6 +171,43 @@ export default function Home({ uid, useLocation }) {
     const onVis = () => document.visibilityState === 'visible' && check()
     document.addEventListener('visibilitychange', onVis)
     return () => document.removeEventListener('visibilitychange', onVis)
+  }, [])
+
+  // The phone's back button (and the browser's) closes the top sheet instead of leaving the app.
+  const depth = (selectedId ? 1 : 0) + (report ? 1 : 0) + (sheet ? 1 : 0)
+  const pushed = useRef(0)
+  const skipPop = useRef(0)
+  const layers = useRef({})
+  useEffect(() => {
+    layers.current = { report, sheet, selectedId }
+  })
+  useEffect(() => {
+    while (pushed.current < depth) {
+      pushed.current++
+      history.pushState({ herspot: pushed.current }, '')
+    }
+    if (pushed.current > depth) {
+      const n = pushed.current - depth
+      pushed.current = depth
+      skipPop.current++
+      history.go(-n)
+    }
+  }, [depth])
+  useEffect(() => {
+    const onPop = () => {
+      if (skipPop.current > 0) {
+        skipPop.current--
+        return
+      }
+      if (pushed.current === 0) return
+      pushed.current--
+      const l = layers.current
+      if (l.report) setReport(null)
+      else if (l.sheet) setSheet(null)
+      else if (l.selectedId) setSelectedId(null)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
   }, [])
 
   const selected = selectedId && WASHROOM_BY_ID[selectedId]
@@ -262,8 +310,8 @@ export default function Home({ uid, useLocation }) {
     <div className="home">
       <header className="topbar">
         <div className="topbar-row">
-          <button className="icon-btn" aria-label="Menu, privacy and feedback" onClick={() => setSheet('settings')}>
-            <Icon name="menu" />
+          <button className="icon-btn account-btn" aria-label="Your account, privacy and sign out" title="Your account and sign out" onClick={() => setSheet('settings')}>
+            <Icon name="user" />
           </button>
           <select className="city-select" value={city} onChange={(e) => chooseCity(e.target.value)} aria-label="City">
             {Object.keys(CITIES).map((c) => (
@@ -271,16 +319,24 @@ export default function Home({ uid, useLocation }) {
             ))}
           </select>
           <div className="spacer" />
-          <button
-            className={`safe-btn ${safest ? 'on' : ''}`}
-            aria-pressed={safest}
-            onClick={() => {
-              setSafest(!safest)
-              track('safest_nearby', { on: !safest })
-            }}
-          >
-            <Icon name="shield" size={18} /> Safest nearby
-          </button>
+          <div className="tip-anchor">
+            <button
+              className={`safe-btn ${safest ? 'on' : ''}`}
+              aria-pressed={safest}
+              aria-describedby="safest-tip"
+              onClick={() => {
+                setSafest(!safest)
+                setSafeTip(!safest)
+                track('safest_nearby', { on: !safest })
+              }}
+            >
+              <Icon name="shield" size={18} /> Safest nearby
+            </button>
+            <div id="safest-tip" role="tooltip" className={`hover-tip ${safeTip ? 'show' : ''}`}>
+              <b>Safest nearby</b> shows only washrooms where women recently said all three: they <b>felt safe</b>, it was{' '}
+              <b>well lit</b>, and the <b>door locked</b>.
+            </div>
+          </div>
         </div>
         <div className="topbar-row">
           <label className="search">
@@ -348,7 +404,25 @@ export default function Home({ uid, useLocation }) {
             </button>
           </div>
         )}
-        <div className="chips" aria-label="Filters">
+        {areaOrigin && (
+          <div className="voice-bar area-bar" role="status">
+            <Icon name="pin" size={16} />
+            <span>
+              Showing washrooms near <b>{areaOrigin.label}</b>
+            </span>
+            <button
+              className="link-btn"
+              style={{ marginLeft: 'auto', minHeight: 32, whiteSpace: 'nowrap' }}
+              onClick={() => {
+                setAreaOrigin(null)
+                setCenter(userInCity ? { ...userPos, zoom: 15 } : { ...CITIES[city] })
+              }}
+            >
+              <Icon name="back" size={14} /> {userInCity ? 'Back to near me' : `Back to all of ${city}`}
+            </button>
+          </div>
+        )}
+        <ChipRail label="Filters">
           {savedSet.size > 0 && (
             <button className={`chip ${savedOnly ? 'on' : ''}`} aria-pressed={savedOnly} onClick={() => setSavedOnly(!savedOnly)}>
               <span className="chip-tile" style={{ background: 'var(--tile-sun)' }}>
@@ -365,7 +439,7 @@ export default function Home({ uid, useLocation }) {
               {label(k)}
             </button>
           ))}
-        </div>
+        </ChipRail>
       </header>
 
       <main className="content">
@@ -412,7 +486,7 @@ export default function Home({ uid, useLocation }) {
                     <div className="section-note" style={{ marginBottom: 4 }}>
                       {safest ? 'Safest' : 'Nearest'} to {origin.label}
                     </div>
-                    <WashroomCard w={peek.w} status={statuses[peek.w.id]} dist={peek.d} saved={savedSet.has(peek.w.id)} safety={safest} onClick={() => open(peek.w.id)} />
+                    <WashroomCard w={peek.w} status={statuses[peek.w.id]} summary={summaries[peek.w.id]} dist={peek.d} saved={savedSet.has(peek.w.id)} safety={safest} onClick={() => open(peek.w.id)} />
                   </>
                 )
               )}
@@ -426,7 +500,7 @@ export default function Home({ uid, useLocation }) {
                 : `${list.length} washroom${list.length === 1 ? '' : 's'} sorted by distance from ${origin.label}`}
             </p>
             {list.map(({ w, d }) => (
-              <WashroomCard key={w.id} w={w} status={statuses[w.id]} dist={d} saved={savedSet.has(w.id)} safety={safest} onClick={() => open(w.id)} />
+              <WashroomCard key={w.id} w={w} status={statuses[w.id]} summary={summaries[w.id]} dist={d} saved={savedSet.has(w.id)} safety={safest} onClick={() => open(w.id)} />
             ))}
             <p className="sample-banner">Prototype: places are real; washroom details and older reports are sample data.</p>
           </div>
@@ -481,6 +555,7 @@ export default function Home({ uid, useLocation }) {
           status={statuses[selected.id]}
           dist={distTo(selected)}
           reports={reportsFor(selected.id)}
+          summary={summaries[selected.id]}
           uid={uid}
           lang={lang}
           saved={savedSet.has(selected.id)}
@@ -517,6 +592,7 @@ export default function Home({ uid, useLocation }) {
       {sheet === 'settings' && (
         <SettingsSheet
           myReportCount={myReportCount}
+          phone={phone}
           onClose={() => setSheet(null)}
           onSignOut={() => {
             track('sign_out')

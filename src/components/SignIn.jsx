@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { MODE, sendOtp, track } from '../lib/backend.js'
 import Mascot, { Clouds } from './Mascot.jsx'
+import Icon from './Icons.jsx'
 
 const RESEND_AFTER = 30
 
@@ -73,7 +74,20 @@ export default function SignIn() {
     <div className="screen">
       <div className="hero short">
         <div className="hero-top">
-          <div className="wordmark">
+          {step === 'code' && (
+            <button
+              className="icon-btn hero-back"
+              aria-label="Back to mobile number"
+              onClick={() => {
+                setStep('number')
+                setCode('')
+                setError('')
+              }}
+            >
+              <Icon name="back" />
+            </button>
+          )}
+          <div className="wordmark" style={step === 'code' ? { marginRight: 'auto', marginLeft: 8 } : undefined}>
             Her<span>Spot</span>
           </div>
         </div>

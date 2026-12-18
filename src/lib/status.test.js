@@ -78,3 +78,25 @@ test('one account can report the same washroom once per 30 minutes', () => {
   assert.equal(canReport([r('a', 40 * MINUTE, { water: 1 })], 'a', now).ok, true)
   assert.equal(canReport([r('b', 10 * MINUTE, { water: 1 })], 'a', now).ok, true)
 })
+
+test('report summary counts the past week and lists the newest first', async () => {
+  const { reportSummary, WEEK } = await import('./status.js')
+  const now = 10 * WEEK
+  const reports = [
+    { uid: 'a', t: now - HOUR, c: { water: 1 } },
+    { uid: 'a', t: now - 2 * HOUR, c: { water: 1 } },
+    { uid: 'b', t: now - 3 * HOUR, c: { clean: -1 } },
+    { uid: 'c', t: now - WEEK - HOUR, c: { lock: 1 } },
+  ]
+  const s = reportSummary(reports, now, 2)
+  assert.equal(s.weekCount, 3)
+  assert.equal(s.weekWomen, 2)
+  assert.deepEqual(s.recent.map((r) => r.t), [now - HOUR, now - 2 * HOUR])
+})
+
+test('report summary includes a report sent after the screen clock last ticked', async () => {
+  const { reportSummary } = await import('./status.js')
+  const s = reportSummary([{ uid: 'me', t: now + 20e3, c: { water: 1 } }, { uid: 'b', t: now - HOUR, c: {} }], now)
+  assert.equal(s.recent[0].uid, 'me')
+  assert.equal(s.weekCount, 2)
+})

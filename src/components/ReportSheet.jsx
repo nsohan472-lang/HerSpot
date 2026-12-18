@@ -82,7 +82,14 @@ export default function ReportSheet({ w, reports, uid, initial, onSubmit, onClos
   }
 
   return (
-    <Sheet title={initial ? 'Still true?' : 'How was it?'} sub={w.name} onClose={() => onClose(false)} label="Report this washroom">
+    <Sheet
+      title={initial ? 'Still true?' : 'How was it?'}
+      sub={w.name}
+      onBack={() => onClose(false)}
+      backLabel="Back to washroom details"
+      onClose={() => onClose(true)}
+      label="Report this washroom"
+    >
       {tip && !initial && (
         <div className="tip" style={{ marginTop: 14 }}>
           <Mascot size={48} mood="happy" />

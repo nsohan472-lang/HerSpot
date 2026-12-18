@@ -269,3 +269,45 @@ p { margin: 0; }
 @keyframes pulse-soft { 0%, 100% { box-shadow: 0 0 0 0 rgba(100, 66, 239, 0.35); } 50% { box-shadow: 0 0 0 8px rgba(100, 66, 239, 0); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 .tip .mascot, .tip svg { flex-shrink: 0; }
+
+/* ---- v3: auto-drifting chip rail ---- */
+.chips.rail { gap: 0; margin: 0 -14px; padding: 2px 14px; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 28px), transparent); }
+.rail-set { display: flex; gap: 8px; padding-right: 8px; flex-shrink: 0; }
+
+/* ---- v3: account ---- */
+.account-btn { background: var(--violet-50); color: var(--violet); }
+.account-card { display: flex; gap: 14px; align-items: center; background: var(--surface); border-radius: 22px; padding: 16px; box-shadow: var(--shadow-sm); }
+.account-avatar { width: 52px; height: 52px; border-radius: 50%; background: var(--violet-100); color: var(--violet); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.account-label { font-size: 13px; color: var(--muted); font-weight: 600; }
+.account-phone { font-size: 18px; font-weight: 800; color: var(--ink); }
+.account-meta { font-size: 14px; color: var(--muted); }
+.signout-btn { gap: 8px; }
+.back-btn { flex-shrink: 0; background: var(--violet-50); }
+
+/* ---- v3: safest tooltip, area bar, recent reports ---- */
+.tip-anchor { position: relative; }
+.hover-tip { position: absolute; top: calc(100% + 10px); right: 0; width: 260px; z-index: 900; background: var(--ink); color: #fff; font-size: 14px; line-height: 1.45; padding: 12px 14px; border-radius: 16px; box-shadow: 0 12px 28px rgba(31, 26, 61, 0.28); opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity 0.18s ease, transform 0.18s ease; }
+.hover-tip b { color: var(--sun); font-weight: 700; }
+.hover-tip::before { content: ''; position: absolute; top: -6px; right: 36px; width: 12px; height: 12px; background: var(--ink); transform: rotate(45deg); border-radius: 2px; }
+.hover-tip.show, .safe-btn:focus-visible + .hover-tip { opacity: 1; transform: none; }
+@media (hover: hover) { .tip-anchor:hover .hover-tip { opacity: 1; transform: none; } }
+.voice-bar.area-bar { background: var(--violet-50); color: var(--violet-ink); }
+.card-trust { display: inline-flex; align-items: center; gap: 4px; color: var(--violet-ink); font-weight: 600; }
+.recent { margin-top: 18px; }
+.recent-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.recent-head h3 { font-size: 18px; color: var(--ink); }
+.recent-head span { font-size: 14px; color: var(--muted); }
+.recent-list { background: var(--surface); border-radius: 22px; box-shadow: var(--shadow-sm); padding: 4px 16px; }
+.rr { display: flex; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.rr:last-child { border-bottom: 0; }
+.rr-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--violet-100); color: var(--violet); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.rr-avatar.you { background: var(--violet); color: #fff; }
+.rr-body { flex: 1; min-width: 0; }
+.rr-head { font-size: 14px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rr-head b { color: var(--ink); font-size: 15px; }
+.rr-verified { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: var(--yes-ink); background: var(--yes-bg); border-radius: 8px; padding: 1px 7px; }
+.rr-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.rr-chips .mini { font-size: 13px; padding: 3px 8px; }
+.rr-note { margin-top: 8px; font-size: 15px; color: var(--text); background: var(--violet-50); border-radius: 12px; padding: 8px 12px; }
+.recent-foot { font-size: 13px; color: var(--muted); margin-top: 8px; text-align: center; }
+.hero-back { background: rgba(255,255,255,0.22) !important; color: #fff; }

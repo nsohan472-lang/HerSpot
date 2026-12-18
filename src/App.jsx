@@ -47,7 +47,7 @@ export default function App() {
     }
     screen = <LocationAsk onAllow={() => choose('allow')} onSkip={() => choose('area')} />
   } else {
-    screen = <Home uid={user.uid} useLocation={loc === 'allow'} />
+    screen = <Home uid={user.uid} phone={user.phone} useLocation={loc === 'allow'} />
   }
 
   return <div className="app">{screen}</div>

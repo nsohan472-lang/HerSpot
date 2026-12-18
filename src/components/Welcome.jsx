@@ -102,17 +102,25 @@ export default function Welcome({ onDone }) {
               <i key={j} className={j === i ? 'on' : ''} />
             ))}
           </div>
-          <button
-            className="btn btn-primary btn-block"
-            onClick={() => {
-              if (last) {
-                track('welcome_done')
-                onDone()
-              } else setI(i + 1)
-            }}
-          >
-            {last ? 'Get started' : 'Next'}
-          </button>
+          <div className="row" style={{ display: 'flex', gap: 10 }}>
+            {i > 0 && (
+              <button className="btn btn-secondary" style={{ flex: '0 0 auto', padding: '0 20px' }} onClick={() => setI(i - 1)} aria-label="Back to previous slide">
+                <Icon name="back" /> Back
+              </button>
+            )}
+            <button
+              className="btn btn-primary"
+              style={{ flex: 1 }}
+              onClick={() => {
+                if (last) {
+                  track('welcome_done')
+                  onDone()
+                } else setI(i + 1)
+              }}
+            >
+              {last ? 'Get started' : 'Next'}
+            </button>
+          </div>
         </div>
       </div>
     </div>

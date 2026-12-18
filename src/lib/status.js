@@ -64,3 +64,16 @@ export function canReport(reports, uid, now = Date.now()) {
   const wait = REPORT_COOLDOWN - (now - last)
   return wait > 0 ? { ok: false, last, waitMs: wait } : { ok: true }
 }
+
+export const WEEK = 7 * 24 * HOUR
+
+// How many reports (and from how many women) this washroom got in the past week, plus the latest few.
+export function reportSummary(reports, now = Date.now(), latest = 5) {
+  // A report sent a moment ago can be newer than the screen's clock (which ticks once a minute): keep it.
+  const week = reports.filter((r) => now - r.t <= WEEK)
+  return {
+    weekCount: week.length,
+    weekWomen: new Set(week.map((r) => r.uid)).size,
+    recent: [...reports].sort((a, b) => b.t - a.t).slice(0, latest),
+  }
+}

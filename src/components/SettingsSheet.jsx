@@ -5,11 +5,31 @@ import Mascot from './Mascot.jsx'
 import { FEEDBACK_URL } from '../lib/settings.js'
 import { track } from '../lib/backend.js'
 
-export default function SettingsSheet({ onClose, onSignOut, onDelete, myReportCount }) {
+function maskPhone(p) {
+  const d = (p || '').replace(/\D/g, '').slice(-10)
+  return d.length === 10 ? `+91 ••••• ${d.slice(5)}` : 'your mobile number'
+}
+
+export default function SettingsSheet({ onClose, onSignOut, onDelete, myReportCount, phone }) {
   const [confirming, setConfirming] = useState(false)
   return (
-    <Sheet title="HerSpot" onClose={onClose} label="Settings and privacy">
+    <Sheet title="Your account" onClose={onClose} label="Your account, privacy and sign out">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 16 }}>
+        <div className="account-card">
+          <div className="account-avatar">
+            <Icon name="user" />
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="account-label">Signed in as</div>
+            <div className="account-phone">{maskPhone(phone)}</div>
+            <div className="account-meta">
+              {myReportCount ? `${myReportCount} report${myReportCount === 1 ? '' : 's'} shared · thank you` : 'No reports shared yet'}
+            </div>
+          </div>
+        </div>
+        <button className="btn btn-secondary btn-block signout-btn" onClick={onSignOut}>
+          <Icon name="logout" /> Sign out
+        </button>
         <div className="settings-hero">
           <Mascot size={64} mood="calm" />
           <div>
@@ -45,9 +65,6 @@ export default function SettingsSheet({ onClose, onSignOut, onDelete, myReportCo
               <Icon name="route" size={18} />
             </a>
           )}
-          <button onClick={onSignOut}>
-            <span>Sign out</span>
-          </button>
           {!confirming ? (
             <button className="danger" onClick={() => setConfirming(true)}>
               <span>Delete my account and reports</span>
