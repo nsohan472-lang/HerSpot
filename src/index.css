@@ -399,3 +399,24 @@ p { margin: 0; }
 .fb-text { width: 100%; border: 2px solid var(--line); border-radius: 16px; padding: 12px 14px; font: inherit; font-size: 16px; color: var(--ink); background: var(--surface); resize: none; }
 .fb-text:focus { outline: none; border-color: var(--violet-200); }
 .bye-note { background: var(--yes-bg); color: var(--yes-ink); border-radius: 14px; padding: 10px 14px; font-size: 15px; font-weight: 600; }
+
+/* ---------- v6: sign-in notices ---------- */
+.notice { display: flex; gap: 12px; align-items: flex-start; border-radius: 18px; padding: 14px 16px; animation: notice-in 0.28s ease-out; }
+.notice-error { background: var(--no-bg); color: var(--no-ink); }
+.notice-info { background: var(--violet-50); color: var(--violet-ink); border: 1px solid var(--violet-100); }
+.notice-icon { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 16px; color: #fff; }
+.notice-error .notice-icon { background: var(--no); }
+.notice-info .notice-icon { background: var(--violet-100); color: var(--violet); }
+.notice-info .notice-icon svg { width: 18px; height: 18px; }
+.notice-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.notice-text strong { font-size: 15px; font-weight: 800; color: inherit; }
+.notice-text > span { font-size: 14px; line-height: 1.4; color: var(--text); }
+.notice-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.notice-btn { min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 700; background: var(--surface); color: var(--violet); border: 1.5px solid var(--violet-200); }
+.notice-error .notice-btn { color: var(--no-ink); border-color: #f6c7bf; }
+.notice-btn:disabled { opacity: 0.5; }
+.phone-field.bad, .phone-field.bad:focus-within { border-color: var(--no); background: var(--surface); }
+.phone-field.shake { animation: field-shake 0.36s ease-in-out; }
+@keyframes notice-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes field-shake { 0%, 100% { transform: none; } 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+@media (prefers-reduced-motion: reduce) { .notice, .phone-field.shake { animation: none; } }

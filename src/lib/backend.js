@@ -52,7 +52,7 @@ export async function sendOtp(phone10) {
   if (MODE === 'demo') {
     return {
       confirm: async (code) => {
-        if (code !== '123456') throw new Error('That code is not right. In demo mode the code is 123456.')
+        if (code !== '123456') throw Object.assign(new Error('Wrong demo code'), { code: 'auth/invalid-verification-code' })
         localStorage.setItem(DEMO_USER, JSON.stringify({ uid: `demo-${phone10.slice(-4)}`, phone: phone }))
         emitDemoAuth()
       },
